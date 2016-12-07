@@ -1,0 +1,70 @@
+1. Introduction
+===============
+
+The most basic parallelism support is to be investigated at this stage. New IR instructions to express creating/spawning threads and then joining/synchronizing are introduced. 
+
+2. Goals
+========
+
+* To provide the most basic parallelism support into the IR.
+* To showcase the generality of PIR design. This is to be done through providing simple example programs in Cilk and OpenMP and how they translate to PIR.
+
+3. Instructions
+===============
+
+3.1. ``fork`` Instruction
+-----------------------
+
+``fork`` is a terminator instruction with two successor blocks:
+
+* A **detached** block for which a new task is to be created and submitted to the runtime system.
+* A **continue** block that will be executed by the spawning thread.
+
+The syntax for a ``fork`` instruction looks like:
+
+    ``fork label <detached>, label <continue>``
+
+**Note:** depending on the convention of the target parallel framework; the spawning thread either executes the first or second block. For example, in Cilk, the spawning thread would execute the second argument block (the ``<continue>`` block above) while the the first block would be submitted to the runtime and possibly be executed by another thread. This is the opposite of what OpenMP would do. In an OpenMP's ``parallel`` region, the master/spawning thread is assigned thread index 0. This is logically equivalent to executing the ``<detached>`` block above which submitting the ``<continue>``. block to the runtime. That being said, I think this detail can be taken care of in the lowering pass of the corresponding framework. In other words, we can fix one convention in the IR and then switch ``fork``'s children block in the lowering pass if necessary.
+
+3.2. ``halt`` Instruction
+-----------------------
+
+``halt`` is the instruction that terminates a ``fork``ed region. The target of a ``halt`` is the ``<continue>`` block of the ``fork`` that detached into the current region.
+
+The syntax for a ``halt`` instruction looks like:
+
+    ``halt label <continue>``
+
+**Note:** an alternative approach to represent ``halt`` is not to provide any target at all:
+
+    ``halt``
+
+3.3. ``join`` Instruction
+-----------------------
+
+``join`` acts as a barrier that ends a parallel region. A ``join`` must be the start of a new basic block. A ``join`` is either: 1) explicitly represented by a corresponding construct in the parallel framework, 2) or implicitly inserted by the compiler into the IR based on the semantics and implicit synchronization points of the framework. The syntax for ``join`` looks like:
+
+    ``join``
+
+4. Examples
+===========
+
++--------------------------------------+-----------------------------------------+--------------------------------------+
+|Cilk                                  |OpenMP                                   |PIR                                   |
++======================================+=========================================+======================================+
+|| ``_Cilk_spawn foo();``              || ``#pragma omp parallel num_threads(2)``|| ``fork label %det, label %cont``    |
+|| ``foo();``                          || ``{``                                  || ``det:``                            |
+|| ``_Cilk_sync;``                     || ``foo();``                             || ``call void foo()``                 |
+|                                      || ``}``                                  || ``halt %cont``                      |
+|                                      |                                         ||                                     |
+|                                      |                                         || ``cont:``                           |
+|                                      |                                         || ``call void foo()``                 |
+|                                      |                                         || ``sync label %sync.lbl``            |
+|                                      |                                         ||                                     |
+|                                      |                                         || ``sync.lbl:``                       |
+|                                      |                                         || ``...``                             |
+|                                      |                                         |                                      |
+|                                      |                                         |                                      |
+|                                      |                                         |                                      |
+|                                      |                                         |                                      |
++--------------------------------------+-----------------------------------------+--------------------------------------+
