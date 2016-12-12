@@ -6,7 +6,7 @@ Preview
 
 This document describes an extension to llvm's Intermediate Representation (IR) to natively support fork-join parallelism. Stage 0 refers to the fact that the object of this document is to support the most basic form of fork-join parallelism. Later documents will follow to describe IR extensions for increasingly complex parallel constructs. This work is part of an ongoing a collaboration between Saarland University and MIT. The main goal is to enable better optimizations of parallel programs in mainstream compilers while keeping modifications to the workflow of these compilers to a minimum.
 
-1. Introduction
+1 Introduction
 ===============
 
 The proposed IR extension is intended to overcome some limitations in current mainstream compilers when it comes to optimizing parallel programs.
@@ -16,7 +16,39 @@ This document describes a starting point to integrate such extensions into llvm.
 1.1 Motivation
 --------------
 
-1.1.1 The need for an IR extension:
------------------------------------
+1.1.1 Why extend the IR?
+------------------------
 
 The llvm compiler framework offers linguistic support for dynamic multithreading, such as provided by Cilk Plus and OpenMP linguistic extensions for fork-join parallelism. However, an important limitation lies in how llvm handles constructs offered by these parallel extensions. The front end of the compiler (e.g. clang) is responsible for lowering parallel constructs to the corresponding runtime API calls. This lowering process is performed in 2 steps. First, the parallel region (the statements that are supposed to be executed in parallel, if possible) is lifted into a helper function. This process is know as function outlining. Next, the parallel construct is replaced by a call to a library function in runtime API of the corresponding parallel extension. Since it is performed at the front end, the function outlining process wastes a lot of potential optimization opportunities. Any inter-procedural optimization pass wouldn't work across the boundaries of parallel regions since they get lifted into separate functions.
+
+1.1.2 Why fork-join parallelism?
+--------------------------------
+
+When it comes to supporting explicit parallelism, 2 main models can be considered:
+
+1) Task or fork-join parallelism.
+2) Data or SIMD parallelism.
+
+This extension proposes to use fork-join parallelism as the underlying model for the following reasons:
+
+* Minimal extension to the existing IR is needed. As is described later in this document, only 3 new instructions are to be added. This eases adoption and integration of the new extensions into llvm.
+* "Simple" semantics. This makes reasoning about parallel programs easier.
+* Minimality and semantics simplicity offer the advantage of implementation simplicity. As a result, support for new parallel frameworks can be easily and quickly implemented.
+* We can support fork-join functionality in incremental stages. This document deals with stage 0; where we describe support for the simplest scenarios first. For example, no transformation of loops is described here; this will follow in later documents.
+* "Lowest"-level representation of parallelism
+* Representative enough for static parallelism (parallel loops, …)
+* Many existing languages (e.g. OpenMP and Cilk Plus) are designed using the fork-join model.
+* Prototypes already exist [Tapir16] which include validating results of runtime improvements and lower implementation overhead.
+* As hinted previously, embedding parallelism into the IR (as opposed to early outlining in the front end) provides new  optimization opportunities. This falls into 2 main categories:
+    * Existing serial optimization passes: since parallel regions are not outlined into helper functions until later in the chain (i.e. before back end code emission), existing optimization passes be (mostly) run as-is to optimize across parallel regions.
+    * New parallel specific optimization: the parallel semantics of the extended IR can be exploited to device new optimizations to specific to parallel programs. For example, [Tapir16] investigates a new optimization pass that attempts to identify parallel loops and to transform them into divide-and-conquer [spp, Sec. 8.3] loops when it seems beneficial.
+* Semantics simplicity enable better tooling support. For example:
+    * Race detection for compiler passes
+    * Replication of user bugs
+
+References:
+===========
+
+[Tapir16] Tao B. Schardl, William S. Moses, and Charles E. Leiserson, "Embedding Fork-Join Parallelism into LLVM IR", 19th Workshop on Compilers for Parallel Computing. **Available at:** https://cpc2016.infor.uva.es/wp-content/uploads/2016/06/CPC2016_paper_12.pdf
+
+[spp12] McCool, Michael D., Arch D. Robison, and James Reinders. "Structured parallel programming: patterns for efficient computation". Elsevier, 2012.
