@@ -5,3 +5,17 @@ Preview
 =======
 
 This document describes an extension to llvm's Intermediate Representation (IR) to natively support fork-join parallelism. **Stage 0** refers to the fact that the object of this document is to support the most basic form of fork-join parallelism. Later documents will follow to describe IR extensions for increasingly complex parallel constructs. This work is part of an ongoing a collaboration between Saarland University and MIT. The main goal is to enable better optimizations of parallel programs in mainstream compilers while keeping modifications to the workflow of these compilers to a minimum.
+
+1. Introduction
+===============
+
+The proposed IR extension is intended to overcome some limitations in current mainstream compilers when it comes to optimizing parallel programs.
+
+This document describes a starting point to integrate such extensions into llvm. It describes why we need to extend the IR in the first place, motivates for using fork-join parallelism as the underlying model, explains the design goals behind the extension, and specifies the syntax and semantics of 3 new IR instructions.
+
+1.1 Motivation
+--------------
+
+1.1.1 The need for an IR extension:
+-----------------------------------
+
