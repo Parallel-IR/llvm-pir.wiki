@@ -4,7 +4,7 @@ Request for Change: Parallel Intermediate Representation (PIR) --- Stage 0
 Preview
 =======
 
-This document describes an extension to llvm's Intermediate Representation (IR) to natively support fork-join parallelism. **Stage 0** refers to the fact that the object of this document is to support the most basic form of fork-join parallelism. Later documents will follow to describe IR extensions for increasingly complex parallel constructs. This work is part of an ongoing a collaboration between Saarland University and MIT. The main goal is to enable better optimizations of parallel programs in mainstream compilers while keeping modifications to the workflow of these compilers to a minimum.
+This document describes an extension to llvm's Intermediate Representation (IR) to natively support fork-join parallelism. Stage 0 refers to the fact that the object of this document is to support the most basic form of fork-join parallelism. Later documents will follow to describe IR extensions for increasingly complex parallel constructs. This work is part of an ongoing a collaboration between Saarland University and MIT. The main goal is to enable better optimizations of parallel programs in mainstream compilers while keeping modifications to the workflow of these compilers to a minimum.
 
 1. Introduction
 ===============
@@ -19,3 +19,4 @@ This document describes a starting point to integrate such extensions into llvm.
 1.1.1 The need for an IR extension:
 -----------------------------------
 
+The llvm compiler framework offers linguistic support for dynamic multithreading, such as provided by Cilk Plus and OpenMP linguistic extensions for fork-join parallelism. However, an important limitation lies in how llvm handles constructs offered by these parallel extensions. The front end of the compiler (e.g. clang) is responsible for lowering parallel constructs to the corresponding runtime API calls. This lowering process is performed in 2 steps. First, the parallel region (the statements that are supposed to be executed in parallel, if possible) is lifted into a helper function. This process is know as function outlining. Next, the parallel construct is replaced by a call to a library function in runtime API of the corresponding parallel extension. Since it is performed at the front end, the function outlining process wastes a lot of potential optimization opportunities. Any inter-procedural optimization pass wouldn't work across the boundaries of parallel regions since they get lifted into separate functions.
