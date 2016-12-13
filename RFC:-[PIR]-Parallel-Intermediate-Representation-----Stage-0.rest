@@ -159,6 +159,14 @@ Below are some examples for Cilk and OpenMP simple programs and their correspond
 |                                      |                                         |                                      |
 +--------------------------------------+-----------------------------------------+--------------------------------------+
 
+4.3 A Parallel loop:
+------------------
+
+
+4.4 Nested parallel loops:
+------------------
+
+
 References:
 ===========
 
