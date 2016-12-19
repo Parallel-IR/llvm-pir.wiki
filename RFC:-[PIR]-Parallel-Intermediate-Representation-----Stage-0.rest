@@ -32,7 +32,7 @@ When it comes to supporting explicit parallelism, 2 main models can be considere
 This extension proposes to use fork-join parallelism as the underlying model for the following reasons:
 
 * Minimal extension to the existing IR is needed. As is described later in this document, only 3 new instructions are to be added. This eases adoption and integration of the new extensions into llvm.
-* "Simple" semantics. This makes reasoning about parallel programs easier.
+* Simple semantics. For example, threads in fork-join programs are cleanly nested. This provides us with a clear hierarchical task graph[spp12]. As a result, reasoning about parallel programs is easier.
 * Minimality and semantics simplicity offer the advantage of implementation simplicity. As a result, support for new parallel frameworks can be easily and quickly implemented.
 * We can support fork-join functionality in incremental stages. This document deals with stage 0; where we describe support for the simplest scenarios first. For example, no transformation of loops is described here; this will follow in later documents.
 * "Lowest"-level representation of parallelism
