@@ -116,7 +116,7 @@ Below are some examples for Cilk and OpenMP simple programs and their correspond
 || ``foo();``                          || ``{``                                  || ``det:``                            |
 || ``_Cilk_sync;``                     || ``foo();``                             || ``call void foo()``                 |
 |                                      || ``}``                                  || ``halt label %cont``                |
-|                                      |-----------------------------------------||                                     |
+|                                      +-----------------------------------------+|                                     |
 |                                      || ``#pragma omp task``                   || ``cont:``                           |
 |                                      || ``foo();``                             || ``call void foo()``                 |
 |                                      || ``foo();``                             || ``halt label %halt.lbl``            |
@@ -139,7 +139,7 @@ Below are some examples for Cilk and OpenMP simple programs and their correspond
 || ``_Cilk_spawn foo();``              || ``{``                                  || ``det0:``                           |
 || ``foo();``                          || ``foo();``                             || ``call void foo()``                 |
 || ``_Cilk_sync;``                     || ``}``                                  || ``halt label %cont0``               |
-|                                      |-----------------------------------------||                                     |
+|                                      +-----------------------------------------+|                                     |
 |                                      || ``#pragma omp task``                   || ``cont0:``                          |
 |                                      || ``foo();``                             || ``fork label %det1, label %cont1``  |
 |                                      || ``#pragma omp task``                   ||                                     |
@@ -160,11 +160,11 @@ Below are some examples for Cilk and OpenMP simple programs and their correspond
 +--------------------------------------+-----------------------------------------+--------------------------------------+
 
 4.3 A Parallel loop:
-------------------
+--------------------
 
 
 4.4 Nested parallel loops:
-------------------
+--------------------------
 
 
 References:
