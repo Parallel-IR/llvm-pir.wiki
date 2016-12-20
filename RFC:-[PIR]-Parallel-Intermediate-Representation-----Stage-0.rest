@@ -115,13 +115,13 @@ Below are some examples for Cilk and OpenMP simple programs and their correspond
 || ``_Cilk_spawn foo();``              || ``#pragma omp parallel num_threads(2)``|| ``fork label %det, label %cont``    |
 || ``foo();``                          || ``{``                                  || ``det:``                            |
 || ``_Cilk_sync;``                     || ``foo();``                             || ``call void foo()``                 |
-|                                      || ``}``                                  || ``halt %cont``                      |
-|                                      |                                         ||                                     |
-|                                      |                                         || ``cont:``                           |
-|                                      |                                         || ``call void foo()``                 |
-|                                      |                                         || ``sync label %sync.lbl``            |
-|                                      |                                         ||                                     |
-|                                      |                                         || ``sync.lbl:``                       |
+|                                      || ``}``                                  || ``halt label %cont``                |
+|                                      |-----------------------------------------||                                     |
+|                                      || ``#pragma omp task``                   || ``cont:``                           |
+|                                      || ``foo();``                             || ``call void foo()``                 |
+|                                      || ``foo();``                             || ``halt label %halt.lbl``            |
+|                                      || ``#pragma omp taskwait``               ||                                     |
+|                                      |                                         || ``halt.lbl:``                       |
 |                                      |                                         || ``...``                             |
 |                                      |                                         |                                      |
 |                                      |                                         |                                      |
@@ -138,20 +138,20 @@ Below are some examples for Cilk and OpenMP simple programs and their correspond
 || ``_Cilk_spawn foo();``              || ``#pragma omp parallel num_threads(3)``|| ``fork label %det0, label %cont0``  |
 || ``_Cilk_spawn foo();``              || ``{``                                  || ``det0:``                           |
 || ``foo();``                          || ``foo();``                             || ``call void foo()``                 |
-|| ``_Cilk_sync;``                     || ``}``                                  || ``halt %cont0``                     |
-|                                      |                                         ||                                     |
-|                                      |                                         || ``cont0:``                          |
-|                                      |                                         || ``fork label %det1, label %cont1``  |
-|                                      |                                         ||                                     |
-|                                      |                                         || ``det1:``                           |
-|                                      |                                         || ``call void foo()``                 |
-|                                      |                                         || ``halt %cont1``                     |
+|| ``_Cilk_sync;``                     || ``}``                                  || ``halt label %cont0``               |
+|                                      |-----------------------------------------||                                     |
+|                                      || ``#pragma omp task``                   || ``cont0:``                          |
+|                                      || ``foo();``                             || ``fork label %det1, label %cont1``  |
+|                                      || ``#pragma omp task``                   ||                                     |
+|                                      || ``foo();``                             || ``det1:``                           |
+|                                      || ``foo();``                             || ``call void foo()``                 |
+|                                      || ``#pragma omp taskwait``               || ``halt label %cont1``               |
 |                                      |                                         ||                                     |
 |                                      |                                         || ``cont1:``                          |
 |                                      |                                         || ``call void foo()``                 |
-|                                      |                                         || ``sync label %sync.lbl``            |
+|                                      |                                         || ``halt label %halt.lbl``            |
 |                                      |                                         ||                                     |
-|                                      |                                         || ``sync.lbl:``                       |
+|                                      |                                         || ``halt.lbl:``                       |
 |                                      |                                         || ``...``                             |
 |                                      |                                         |                                      |
 |                                      |                                         |                                      |
