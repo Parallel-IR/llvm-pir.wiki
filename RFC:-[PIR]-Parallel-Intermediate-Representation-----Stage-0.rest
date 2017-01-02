@@ -1,3 +1,9 @@
+.. role:: c(code)
+   :language: c
+
+.. role:: llvm(code)
+   :language: llvm
+
 Request for Change: Parallel Intermediate Representation (PIR) --- Stage 0
 ==========================================================================
 
@@ -22,26 +28,136 @@ This document describes a starting point to integrate such extensions into llvm.
 The llvm compiler framework offers linguistic support for dynamic multithreading, such as provided by Cilk Plus and OpenMP linguistic extensions for fork-join parallelism. However, an important limitation lies in how llvm handles constructs offered by these parallel extensions. The front end of the compiler (e.g. clang) is responsible for lowering parallel constructs to the corresponding runtime API calls. This lowering process is performed in 2 steps. First, the parallel region (the statements that are supposed to be executed in parallel, if possible) is lifted into a helper function. This process is know as function outlining. Next, the parallel construct is replaced by a call to a library function in runtime API of the corresponding parallel extension. Since it is performed at the front end, the function outlining process wastes a lot of potential optimization opportunities. Any inter-procedural optimization pass wouldn't work across the boundaries of parallel regions since they get lifted into separate functions.
 
 1.1.2 Why fork-join parallelism?
---------------------------------
+----------------------------------
 
 When it comes to supporting explicit parallelism, 2 main models can be considered:
 
-1) Task or fork-join parallelism.
-2) Data or SIMD parallelism.
+1) Task or fork-join parallelism. In this model, a master thread forks/spawns one or more threads to be executed on multiple cores/processors. Each core/processor executes a potentially different piece of code from other cores/processors.
+2) Data or SIMD parallelism. In this model, multiple cores process different portions of the input data using the same "kernel".
 
-This extension proposes to use fork-join parallelism as the underlying model for the following reasons:
+This extension proposes to use fork-join as the underlying model to represent parallelism. Some of the reasons that justify this choice are:
+
+* Minimal extension to the exisitng IR.
+* Simple semantics.
+* Lowest-level representation of parallelism.
+* Better tooling support.
+
+A detailed description of these reasons is provided is section 1.2.
+
+1.2 Advantages of fork-join parallelism:
+----------------------------------------
+
+1.2.1 Minimal IR extension:
+---------------------------
 
 * Minimal extension to the existing IR is needed. As is described later in this document, only 3 new instructions are to be added. This eases adoption and integration of the new extensions into llvm.
-* Simple semantics. For example, threads in fork-join programs are cleanly nested. This provides us with a clear hierarchical task graph[spp12]. As a result, reasoning about parallel programs is easier.
+
+1.2.2 Simple semantics:
+-----------------------
+
+* Simple semantics. For example, threads in fork-join programs are cleanly nested. This provides us with a clear hierarchical task graph [spp12]_. As a result, reasoning about parallel programs is easier.
+
+1.2.3 Simple and quick implementation:
+--------------------------------------
+
 * Minimality and semantics simplicity offer the advantage of implementation simplicity. As a result, support for new parallel frameworks can be easily and quickly implemented.
+
+1.2.4 Incremental integration into LLVM:
+----------------------------------------
+
 * We can support fork-join functionality in incremental stages. This document deals with stage 0; where we describe support for the simplest scenarios first. For example, no transformation of loops is described here; this will follow in later documents.
-* "Lowest"-level representation of parallelism
+
+1.2.5 Lowest-level representation of parallelism:
+-------------------------------------------------
+
+Starting with fork-join support, we can represent higher level parallel constructs like: parallel loops, map, scan, reduce, etc. In this section, we describe how to implement such high-level support for parallelism starting from fork-join constructs. Most of this section is inspired by [spp12]_.
+
+Implementing divide-and-conquer algorithms:
+-------------------------------------------
+
+Fork-join is a natural model when it comes to implementing divide-and-conquer algorithms. The typical pattern looks like this:
+
+.. code:: c
+
+  void DivideAndConquer( problem P ) {
+    if ( P is base case ) {
+      solve P;
+    } else {
+      Divide P into K subproblems;
+      Fork to conquer each subproblem in parallel;
+      Join;
+      Combine subsolutions into final solution;
+    }
+  }
+
+Divide-and-conquer is a useful design technique that can be used to implement other constructs as shown below. One restriction that subproblems should be indepndent, so that they can run in parallel. Some high-level constructs (like map) satisfy this constraint by default. Other algorithms (like scan) don't map directly to the divide-and-conquer technique and should be adapted for such implementation.
+
+Implementing parallel for loops:
+--------------------------------
+
+Building on-top of divide-and-conquer, we can be easily implement parallel loops. The loop is mapped to the :c:`program P` paramemter in :c:`DivideAndConquer` procedure above. A range of iterations in the loop represents a subproblem (the finest-granularity is achieved by a single iteration). The entire range of the loop can then be divided recursively into 2 smaller subranges where each subrange is conquered individually. This division can be stopped once we reached a suitable subrange size that can be handleded by a single thread. As noted above for general divide-and-conquer, iterations of a loop should be indepdent of each other for parallel execution.
+
+As a practical example, the above description matches `cilks's implementation of cilk_for <https://github.com/cilkplus/compiler-rt/blob/cilkplus/lib/cilk/runtime/cilk-abi-cilk-for.cpp#L245>`_. The prototype of the relevant function is as follows:
+
+.. code:: c
+
+  template <typename count_t, typename F>
+  static
+  void cilk_for_recursive(count_t low, count_t high,
+                          F body, void *data, int grain,
+                          __cilkrts_worker *w,
+                          __cilkrts_pedigree *loop_root_pedigree)
+                          
+:c:`low` and :c:`high` params specify the range of iterations to processed. :c:`body` is a lambda function representing the loop body. And :c:`grain` specifies the size of subproblems to be executed sequentially by a single thread.
+
+As another example is the current implementation of OpenMP's :c:`#pragma omp parallel for` in llvm/clang. It's noted that in that case, direct fork-join parallelism is used as opposed to divide-and-conquer. The following code snippet:
+
+.. code:: c
+
+  #pragma omp parallel for
+  for (int n=0 ; n<10 ; ++n)
+  {
+    printf("%d, %d: %d\n", omp_get_thread_num(), omp_get_num_threads(), n);
+  }
+
+, translates to the following IR (only the relevant portion of the IR is shown here):
+
+.. code:: llvm
+
+  ...
+  call void (%ident_t*, i32, void (i32*, i32*, ...)*, ...) @__kmpc_fork_call(
+      %ident_t* @0,
+      i32 0,
+      void (i32*, i32*, ...)* bitcast (void (i32*, i32*)* @.omp_outlined. to void (i32*, i32*, ...)*))
+  ...
+
+Note the call to `__kmpc_fork_call <https://github.com/llvm-mirror/openmp/blob/master/runtime/src/kmp_csupport.cpp#L282>`_ which internall calls `__kmp_fork_call <https://github.com/llvm-mirror/openmp/blob/4277fc10ad7a2742930bf768e30bc68d8bf22f4d/runtime/src/kmp_runtime.cpp#L1382>`_ to do most of the actuall work for a fork. The outlined function that represents the actual parallel region code (in our example it is called :llvm:`@.omp_outlined.`) contains calls to functions like `__kmpc_for_static_init_4 <https://github.com/llvm-mirror/openmp/blob/4277fc10ad7a2742930bf768e30bc68d8bf22f4d/runtime/src/kmp_sched.cpp#L779>`_ to distribute the iterations among threads of the team.
+
+1.2.6 Representation of static parallelism:
+-------------------------------------------
+
 * Representative enough for static parallelism (parallel loops, …)
+
+1.2.7 Representatitive of existing languages:
+----------------------------------------------
+
 * Many existing languages (e.g. OpenMP and Cilk Plus) are designed using the fork-join model.
-* Prototypes already exist [Tapir16] which include validating results of runtime improvements and lower implementation overhead.
+
+1.2.8 Existense of prototypes:
+------------------------------
+
+* Prototypes already exist [Tapir16]_ which include validating results of runtime improvements and lower implementation overhead.
+
+1.2.9 Better optimization opportunities:
+----------------------------------------
+
 * As hinted previously, embedding parallelism into the IR (as opposed to early outlining in the front end) provides new  optimization opportunities. This falls into 2 main categories:
     * Existing serial optimization passes: since parallel regions are not outlined into helper functions until later in the chain (i.e. before back end code emission), existing optimization passes be (mostly) run as-is to optimize across parallel regions.
-    * New parallel specific optimization: the parallel semantics of the extended IR can be exploited to device new optimizations to specific to parallel programs. For example, [Tapir16] investigates a new optimization pass that attempts to identify parallel loops and to transform them into divide-and-conquer [spp, Sec. 8.3] loops when it seems beneficial.
+    * New parallel specific optimization: the parallel semantics of the extended IR can be exploited to device new optimizations to specific to parallel programs. For example, [Tapir16]_ investigates a new optimization pass that attempts to identify parallel loops and to transform them into divide-and-conquer [spp12]_ loops when it seems beneficial.
+
+1.2.10 Better tooling support:
+------------------------------
+
 * Semantics simplicity enable better tooling support. For example:
     * Race detection for compiler passes
     * Replication of user bugs
@@ -170,6 +286,6 @@ Below are some examples for Cilk and OpenMP simple programs and their correspond
 References:
 ===========
 
-[Tapir16] Tao B. Schardl, William S. Moses, and Charles E. Leiserson, "Embedding Fork-Join Parallelism into LLVM IR", 19th Workshop on Compilers for Parallel Computing. **Available at:** https://cpc2016.infor.uva.es/wp-content/uploads/2016/06/CPC2016_paper_12.pdf
+.. [Tapir16] Tao B. Schardl, William S. Moses, and Charles E. Leiserson, "Embedding Fork-Join Parallelism into LLVM IR", 19th Workshop on Compilers for Parallel Computing. **Available at:** https://cpc2016.infor.uva.es/wp-content/uploads/2016/06/CPC2016_paper_12.pdf
 
-[spp12] McCool, Michael D., Arch D. Robison, and James Reinders. "Structured parallel programming: patterns for efficient computation". Elsevier, 2012.
+.. [spp12] McCool, Michael D., Arch D. Robison, and James Reinders. "Structured parallel programming: patterns for efficient computation". Elsevier, 2012.
