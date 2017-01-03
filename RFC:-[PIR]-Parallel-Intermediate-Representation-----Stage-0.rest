@@ -70,7 +70,7 @@ A detailed description of these reasons is provided is section 1.2.
 1.2.5 Lowest-level representation of parallelism:
 -------------------------------------------------
 
-Starting with fork-join support, we can represent higher level parallel constructs like: parallel loops, map, scan, reduce, etc. In this section, we describe how to implement such high-level support for parallelism starting from fork-join constructs. Most of this section is inspired by [spp12]_.
+Starting with fork-join support, we can represent higher level parallel constructs like: parallel loops, map, scan, reduce, etc. In this section, we describe how to implement such high-level support for parallelism starting from fork-join constructs. Most of this section is inspired by chapter 8 of [spp12]_. Please note that in this section, concepts will be introduced in terms of C++-like psuedocode or in terms of code snippets from existing parallel libraries and extensions (Cilk Plus and OpenMP). For examples of these concepts map to PIR, see section **4 Examples** below.
 
 Implementing divide-and-conquer algorithms:
 -------------------------------------------
@@ -110,7 +110,7 @@ As a practical example, the above description matches `cilks's implementation of
                           
 :c:`low` and :c:`high` params specify the range of iterations to processed. :c:`body` is a lambda function representing the loop body. And :c:`grain` specifies the size of subproblems to be executed sequentially by a single thread.
 
-As another example is the current implementation of OpenMP's :c:`#pragma omp parallel for` in llvm/clang. It's noted that in that case, direct fork-join parallelism is used as opposed to divide-and-conquer. The following code snippet:
+As another example, is the current implementation of OpenMP's :c:`#pragma omp parallel for` in llvm/clang. It's noted that in that case, direct fork-join parallelism is used as opposed to divide-and-conquer. The following code snippet:
 
 .. code:: c
 
@@ -132,6 +132,59 @@ As another example is the current implementation of OpenMP's :c:`#pragma omp par
   ...
 
 Note the call to `__kmpc_fork_call <https://github.com/llvm-mirror/openmp/blob/master/runtime/src/kmp_csupport.cpp#L282>`_ which internall calls `__kmp_fork_call <https://github.com/llvm-mirror/openmp/blob/4277fc10ad7a2742930bf768e30bc68d8bf22f4d/runtime/src/kmp_runtime.cpp#L1382>`_ to do most of the actuall work for a fork. The outlined function that represents the actual parallel region code (in our example it is called :llvm:`@.omp_outlined.`) contains calls to functions like `__kmpc_for_static_init_4 <https://github.com/llvm-mirror/openmp/blob/4277fc10ad7a2742930bf768e30bc68d8bf22f4d/runtime/src/kmp_sched.cpp#L779>`_ to distribute the iterations among threads of the team.
+
+Implementing map:
+-----------------
+
+In map pattern, a function is replicated for every element of an index set. Applying map to a set is similar to a sequential loop where each iteration is indepdent. This is a simple direct application of divide-and-conquer. We can either directly use a routine similar to :c:`DivideAndConquer` one introduced above or use the parallel for construct we built in the previous section. A divide-and-conquer function that implements the map pattern can look something like this (if implemented using C++ templates):
+
+.. code:: c
+
+   template<typename Func>
+   void RecursiveMap(unsigned lower, unsgined upper, unsigned grainsize, Func f) {
+     if (upper-lower <= grainsize) {
+       for (unsigned i=lower ; i<upper ; i++) {
+         f(i);
+       }
+     } else {
+       unsigned middle = lower+(upper-lower)/2u;
+       fork RecursiveMap(lower, middle, grainsize, f);
+       RecursiveMap(middle, upper, grainsize, f);
+     }
+   }
+
+The other option to implement map is to use parallel for loops. Assuming we have defined a parallel construct called pfor, the code should look something like this:
+
+.. code:: c
+
+   pfor(unsigned i=lower ; i<upper ; i++)
+     f(i);
+
+Implementing reduction:
+-----------------------
+
+A reduction combines every element in a collection into a single element using an associative operator. The divide-and-conquer implementation of map introduced above can be easily extended to implement reductions. Two new arguments can be added: 1) the reduction operator and 2) the identity value for that operator (for example, 0 for addition and 1 for multiplication). Here is one way to implement this:
+
+.. code:: c
+
+   template<typename T, typename ReductionOp, typename Func>
+   T RecursiveReduce(unsigned lower, unsgined upper, unsigned grainsize, T identity, ReductionOp op, Func f) {
+     if (upper-lower <= grainsize) {
+       T reduction = identity;
+       for (unsigned i=lower ; i<upper ; i++) {
+         reduction = op(reduced, f(i));
+       }
+       return reduction;
+     } else {
+       unsigned middle = lower+(upper-lower)/2u;
+       T reduction1 = fork RecursiveMap(lower, middle, grainsize, f);
+       T reduction2 = RecursiveMap(middle, upper, grainsize, f);
+       join();
+       return op(reduction1, reductrion2);
+     }
+   }
+
+Such impelentation can work properly as long as the reduction operator is associative even if it is not commutative.
 
 1.2.6 Representation of static parallelism:
 -------------------------------------------
@@ -216,6 +269,8 @@ The syntax for a ``halt`` instruction looks like:
 ``join`` acts as a barrier that ends a parallel region. A ``join`` must be the start of a new basic block. A ``join`` is either: 1) explicitly represented by a corresponding construct in the parallel framework, 2) or implicitly inserted by the compiler into the IR based on the semantics and implicit synchronization points of the framework. The syntax for ``join`` looks like:
 
     ``join``
+
+.. _section-4
 
 4 Examples
 ==========
