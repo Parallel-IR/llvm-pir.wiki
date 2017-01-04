@@ -163,7 +163,7 @@ The other option to implement map is to use parallel for loops. Assuming we have
 Implementing reduction:
 -----------------------
 
-A reduction combines every element in a collection into a single element using an associative operator. The divide-and-conquer implementation of map introduced above can be easily extended to implement reductions. Two new arguments can be added: 1) the reduction operator and 2) the identity value for that operator (for example, 0 for addition and 1 for multiplication). Here is one way to implement this:
+A reduction [psum90]_ combines every element in a collection into a single element using an associative operator. The divide-and-conquer implementation of map introduced above can be easily extended to implement reductions. Two new arguments can be added: 1) the reduction operator and 2) the identity value for that operator (for example, 0 for addition and 1 for multiplication). Here is one way to implement this:
 
 .. code:: c
 
@@ -185,6 +185,16 @@ A reduction combines every element in a collection into a single element using a
    }
 
 Such impelentation can work properly as long as the reduction operator is associative even if it is not commutative.
+
+Implementing scan:
+------------------
+
+An inclusive scan [psum90]_ takes a binary associative operator :c:`binOp(x,y)`, and an ordered set :c:`a[0] .. a[n-1]` and returns the ordered set :c:`a[0], binOp(a[0], a[1]), .., binOp(binOp(.., a[n-2]), a[n-1])`. A simple parallel algorithm to implement scan based on reduce can follow the following steps:
+
+  1) **Up-sweep:** a balanced binary tree can be used to implement the reduce operation. The root of that tree represent the reduction value for the entire input. The left/right child of each node contains the reduction value for the left/right half the range this node represents. A leaf represents a reduction of the tile intially assigned to each core/processor. Hence, each node of the tree will contain a partial sum for subrange of the input.
+  2) **Down-sweep:** these partial sums can be used to complete the scan operation. First, the identity element is insterted at the root of the tree. On each step, each node at the current level passes to its left child its own value, and it passes to its right child, :c:`binOp` applied to the value from the left child from **up-sweep** and its own value.
+
+This just a brief description of how scan can be implemented using fork-join. Hopefully, this makes the RFC somewhat self-contained for llvm audience new to parallel computing. For a complete and more detailed description, please refer to [psum90]_ and [spp12]_.
 
 1.2.6 Representation of static parallelism:
 -------------------------------------------
@@ -270,8 +280,6 @@ The syntax for a ``halt`` instruction looks like:
 
     ``join``
 
-.. _section-4
-
 4 Examples
 ==========
 
@@ -344,3 +352,5 @@ References:
 .. [Tapir16] Tao B. Schardl, William S. Moses, and Charles E. Leiserson, "Embedding Fork-Join Parallelism into LLVM IR", 19th Workshop on Compilers for Parallel Computing. **Available at:** https://cpc2016.infor.uva.es/wp-content/uploads/2016/06/CPC2016_paper_12.pdf
 
 .. [spp12] McCool, Michael D., Arch D. Robison, and James Reinders. "Structured parallel programming: patterns for efficient computation". Elsevier, 2012.
+
+.. [psum90] Blelloch, Guy E. "Prefix sums and their applications." (1990).
