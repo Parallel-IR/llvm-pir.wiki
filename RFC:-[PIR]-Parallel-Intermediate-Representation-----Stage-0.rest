@@ -50,7 +50,13 @@ A detailed description of these reasons is provided is section 1.2.
 1.2.1 Minimal IR extension:
 ---------------------------
 
-* Minimal extension to the existing IR is needed. As is described later in this document, only 3 new instructions are to be added. This eases adoption and integration of the new extensions into llvm.
+Minimal extension to the existing IR is needed. Only 3 new terminators are to be added:
+
+1) ``fork``: marks the begining of parallel (sub)region. Every ``fork`` has 2 successor blocks which represent 2 parallel tasks to be executed by the runtime. We call these 2 tasks the **forked** and **continuation** tasks or blocks. Nested forking is supported so that a forked or a continuation can have ``fork`` terminators as well.
+2) ``hatl``: marks the end of a forked parallel task. One possible way to implement ``halt`` is by adding its "sibling" continuation block as the target argument. This represents the idea of asymmetric parallelism as introduced by [Tapir16]_. One advantage of asymmetric parallelism is that sequntial semantics of the program are clear from its CFG. However, since the edge from a forked block to a continuation block doesn't necessarily represent an actual control flow during the runtime, another option to implement ``halt`` is not to be a 0-argument instruction. We can still maintian the hierarchy of a programs parallel regions by implementing a data structure containing the parallel region information. We can also have a structure for each task that references its parent region.
+3) ``join``: marks a synchornization point or barrier for a parallel region. Once a ``join`` terminator is reached by a thread, execution stops in that thread till the all tasks spawned by the parallel region in the thread finish their work. 
+
+The details of these instruction is explained in more detail in section **3 Instruction Specification** below. The small number of new instructions makes it easier to implement and integrate in an existing framework like llvm.
 
 1.2.2 Simple semantics:
 -----------------------
@@ -191,8 +197,8 @@ Implementing scan:
 
 An inclusive scan [psum90]_ takes a binary associative operator :c:`binOp(x,y)`, and an ordered set :c:`a[0] .. a[n-1]` and returns the ordered set :c:`a[0], binOp(a[0], a[1]), .., binOp(binOp(.., a[n-2]), a[n-1])`. A simple parallel algorithm to implement scan based on reduce can follow the following steps:
 
-  1) **Up-sweep:** a balanced binary tree can be used to implement the reduce operation. The root of that tree represent the reduction value for the entire input. The left/right child of each node contains the reduction value for the left/right half the range this node represents. A leaf represents a reduction of the tile intially assigned to each core/processor. Hence, each node of the tree will contain a partial sum for subrange of the input.
-  2) **Down-sweep:** these partial sums can be used to complete the scan operation. First, the identity element is insterted at the root of the tree. On each step, each node at the current level passes to its left child its own value, and it passes to its right child, :c:`binOp` applied to the value from the left child from **up-sweep** and its own value.
+1) **Up-sweep:** a balanced binary tree can be used to implement the reduce operation. The root of that tree represent the reduction value for the entire input. The left/right child of each node contains the reduction value for the left/right half the range this node represents. A leaf represents a reduction of the tile intially assigned to each core/processor. Hence, each node of the tree will contain a partial sum for subrange of the input.
+2) **Down-sweep:** these partial sums can be used to complete the scan operation. First, the identity element is insterted at the root of the tree. On each step, each node at the current level passes to its left child its own value, and it passes to its right child, :c:`binOp` applied to the value from the left child from **up-sweep** and its own value.
 
 This just a brief description of how scan can be implemented using fork-join. Hopefully, this makes the RFC somewhat self-contained for llvm audience new to parallel computing. For a complete and more detailed description, please refer to [psum90]_ and [spp12]_.
 
@@ -209,7 +215,11 @@ This just a brief description of how scan can be implemented using fork-join. Ho
 1.2.8 Existense of prototypes:
 ------------------------------
 
-* Prototypes already exist [Tapir16]_ which include validating results of runtime improvements and lower implementation overhead.
+Prototypes already exist which include validating results of runtime improvements and lower implementation overhead. Please note that this section only provides an overview of the implementation details for [Tapir16]_ and [PIR]_. More details about the optimization opportunities and tooling support of both approaches can be found in other sections (**1.2.9** and **1.2.10**). We have two initial implementations:
+
+* [Tapir16]_: Tapir implements fork-join in a similar fashion to how things are described in that document. Tapir also contains an initial lowering pass that tagets Cilk Plus runtime. Instruction names adapted by this document are different from the ones used by Tapir. However, each pair of instruction names maps directly. Tapir's ``detach`` is ``fork`` here, ``reattach`` is ``halt``, and ``sync`` is ``join``.
+
+* [PIR]_: PIR takes a slightly different approach from Tapir. Like Tapir, PIR implements fork-join using only 3 instructions. However, unlike Tapir, the ``fork`` instruction can have more than 2 successor parallel blocks/tasks (as opposed to **forked** and **continuation** blocks instroduced above). Another difference is that ``join`` is a landpading style instruction that starts a basic block as opposed to a terminator instruction. All **forked** tasks merge to a block starting with a ``join`` instruction. The ``halt`` instruction takes 0 arguments and the hierarchy is maintained through a parallel region info and parallel task info data structures.
 
 1.2.9 Better optimization opportunities:
 ----------------------------------------
@@ -246,7 +256,7 @@ It should be noted that some of these design goals are contradictory (e.g. expre
 3 Instruction Specification:
 ============================
 
-3.1 ``fork`` Instruction
+3.1 ``fork`` Terminator:
 ------------------------
 
 ``fork`` is a terminator instruction with two successor blocks:
@@ -260,7 +270,7 @@ The syntax for a ``fork`` instruction looks like:
 
 **Note:** depending on the convention of the target parallel framework; the spawning thread either executes the first or second block. For example, in Cilk, the spawning thread would execute the second argument block (the ``<continue>`` block above) while the the first block would be submitted to the runtime and possibly be executed by another thread. This is the opposite of what OpenMP would do. In an OpenMP's ``parallel`` region, the master/spawning thread is assigned thread index 0. This is logically equivalent to executing the ``<detached>`` block above which submitting the ``<continue>``. block to the runtime. That being said, I think this detail can be taken care of in the lowering pass of the corresponding framework. In other words, we can fix one convention in the IR and then switch ``fork``'s children block in the lowering pass if necessary.
 
-3.2 ``halt`` Instruction
+3.2 ``halt`` Terminator:
 ------------------------
 
 ``halt`` is the instruction that terminates a ``fork``ed region. The target of a ``halt`` is the ``<continue>`` block of the ``fork`` that detached into the current region.
@@ -273,7 +283,7 @@ The syntax for a ``halt`` instruction looks like:
 
     ``halt``
 
-3.3 ``join`` Instruction
+3.3 ``join`` Terminator:
 ------------------------
 
 ``join`` acts as a barrier that ends a parallel region. A ``join`` must be the start of a new basic block. A ``join`` is either: 1) explicitly represented by a corresponding construct in the parallel framework, 2) or implicitly inserted by the compiler into the IR based on the semantics and implicit synchronization points of the framework. The syntax for ``join`` looks like:
@@ -298,9 +308,9 @@ Below are some examples for Cilk and OpenMP simple programs and their correspond
 |                                      +-----------------------------------------+|                                     |
 |                                      || ``#pragma omp task``                   || ``cont:``                           |
 |                                      || ``foo();``                             || ``call void foo()``                 |
-|                                      || ``foo();``                             || ``halt label %halt.lbl``            |
+|                                      || ``foo();``                             || ``join label %join.lbl``            |
 |                                      || ``#pragma omp taskwait``               ||                                     |
-|                                      |                                         || ``halt.lbl:``                       |
+|                                      |                                         || ``join.lbl:``                       |
 |                                      |                                         || ``...``                             |
 |                                      |                                         |                                      |
 |                                      |                                         |                                      |
@@ -328,9 +338,9 @@ Below are some examples for Cilk and OpenMP simple programs and their correspond
 |                                      |                                         ||                                     |
 |                                      |                                         || ``cont1:``                          |
 |                                      |                                         || ``call void foo()``                 |
-|                                      |                                         || ``halt label %halt.lbl``            |
+|                                      |                                         || ``join label %join.lbl``            |
 |                                      |                                         ||                                     |
-|                                      |                                         || ``halt.lbl:``                       |
+|                                      |                                         || ``join.lbl:``                       |
 |                                      |                                         || ``...``                             |
 |                                      |                                         |                                      |
 |                                      |                                         |                                      |
@@ -354,3 +364,5 @@ References:
 .. [spp12] McCool, Michael D., Arch D. Robison, and James Reinders. "Structured parallel programming: patterns for efficient computation". Elsevier, 2012.
 
 .. [psum90] Blelloch, Guy E. "Prefix sums and their applications." (1990).
+
+.. [PIR] Johannes Doerfert, Simon Moll, Kevin Streit, and Sebastian Hack, "A Parallel Intermediate Representation". [White Paper: http://compilers.cs.uni-saarland.de/people/doerfert/parallelcfg.pdf]
