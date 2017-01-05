@@ -53,7 +53,7 @@ A detailed description of these reasons is provided is section 1.2.
 Minimal extension to the existing IR is needed. Only 3 new terminators are to be added:
 
 1) ``fork``: marks the begining of parallel (sub)region. Every ``fork`` has 2 successor blocks which represent 2 parallel tasks to be executed by the runtime. We call these 2 tasks the **forked** and **continuation** tasks or blocks. Nested forking is supported so that a forked or a continuation can have ``fork`` terminators as well.
-2) ``hatl``: marks the end of a forked parallel task. One possible way to implement ``halt`` is by adding its "sibling" continuation block as the target argument. This represents the idea of asymmetric parallelism as introduced by [Tapir16]_. One advantage of asymmetric parallelism is that sequntial semantics of the program are clear from its CFG. However, since the edge from a forked block to a continuation block doesn't necessarily represent an actual control flow during the runtime, another option to implement ``halt`` is not to be a 0-argument instruction. We can still maintian the hierarchy of a programs parallel regions by implementing a data structure containing the parallel region information. We can also have a structure for each task that references its parent region.
+2) ``hatl``: marks the end of a forked parallel task. One possible way to implement ``halt`` is by adding its "sibling" continuation block as the target argument. This represents the idea of asymmetric parallelism as introduced by [1]_. One advantage of asymmetric parallelism is that sequntial semantics of the program are clear from its CFG. However, since the edge from a forked block to a continuation block doesn't necessarily represent an actual control flow during the runtime, another option to implement ``halt`` is not to be a 0-argument instruction. We can still maintian the hierarchy of a programs parallel regions by implementing a data structure containing the parallel region information. We can also have a structure for each task that references its parent region.
 3) ``join``: marks a synchornization point or barrier for a parallel region. Once a ``join`` terminator is reached by a thread, execution stops in that thread till the all tasks spawned by the parallel region in the thread finish their work. 
 
 The details of these instruction is explained in more detail in section **3 Instruction Specification** below. The small number of new instructions makes it easier to implement and integrate in an existing framework like llvm.
@@ -61,22 +61,22 @@ The details of these instruction is explained in more detail in section **3 Inst
 1.2.2 Simple semantics:
 -----------------------
 
-* Simple semantics. For example, threads in fork-join programs are cleanly nested. This provides us with a clear hierarchical task graph [spp12]_. As a result, reasoning about parallel programs is easier.
+Threads in fork-join programs are cleanly nested. This provides us with a clear hierarchical task graph [2]_. As a result, reasoning about parallel programs is easier.
 
 1.2.3 Simple and quick implementation:
 --------------------------------------
 
-* Minimality and semantics simplicity offer the advantage of implementation simplicity. As a result, support for new parallel frameworks can be easily and quickly implemented.
+Minimality and semantics simplicity offer the advantage of implementation simplicity. As a result, support for new parallel frameworks can be easily and quickly implemented.
 
 1.2.4 Incremental integration into LLVM:
 ----------------------------------------
 
-* We can support fork-join functionality in incremental stages. This document deals with stage 0; where we describe support for the simplest scenarios first. For example, no transformation of loops is described here; this will follow in later documents.
+We can support fork-join functionality in incremental stages. This document deals with stage 0; where we describe support for the simplest scenarios first. For example, no transformation of loops is described here; this will follow in later documents.
 
 1.2.5 Lowest-level representation of parallelism:
 -------------------------------------------------
 
-Starting with fork-join support, we can represent higher level parallel constructs like: parallel loops, map, scan, reduce, etc. In this section, we describe how to implement such high-level support for parallelism starting from fork-join constructs. Most of this section is inspired by chapter 8 of [spp12]_. Please note that in this section, concepts will be introduced in terms of C++-like psuedocode or in terms of code snippets from existing parallel libraries and extensions (Cilk Plus and OpenMP). For examples of these concepts map to PIR, see section **4 Examples** below.
+Starting with fork-join support, we can represent higher level parallel constructs like: parallel loops, map, scan, reduce, etc. In this section, we describe how to implement such high-level support for parallelism starting from fork-join constructs. Most of this section is inspired by chapter 8 of [2]_. Please note that in this section, concepts will be introduced in terms of C++-like psuedocode or in terms of code snippets from existing parallel libraries and extensions (Cilk Plus and OpenMP). For examples of these concepts map to PIR, see section **4 Examples** below.
 
 Implementing divide-and-conquer algorithms:
 -------------------------------------------
@@ -169,7 +169,7 @@ The other option to implement map is to use parallel for loops. Assuming we have
 Implementing reduction:
 -----------------------
 
-A reduction [psum90]_ combines every element in a collection into a single element using an associative operator. The divide-and-conquer implementation of map introduced above can be easily extended to implement reductions. Two new arguments can be added: 1) the reduction operator and 2) the identity value for that operator (for example, 0 for addition and 1 for multiplication). Here is one way to implement this:
+A reduction [3]_ combines every element in a collection into a single element using an associative operator. The divide-and-conquer implementation of map introduced above can be easily extended to implement reductions. Two new arguments can be added: 1) the reduction operator and 2) the identity value for that operator (for example, 0 for addition and 1 for multiplication). Here is one way to implement this:
 
 .. code:: c
 
@@ -195,45 +195,61 @@ Such impelentation can work properly as long as the reduction operator is associ
 Implementing scan:
 ------------------
 
-An inclusive scan [psum90]_ takes a binary associative operator :c:`binOp(x,y)`, and an ordered set :c:`a[0] .. a[n-1]` and returns the ordered set :c:`a[0], binOp(a[0], a[1]), .., binOp(binOp(.., a[n-2]), a[n-1])`. A simple parallel algorithm to implement scan based on reduce can follow the following steps:
+An inclusive scan [3]_ takes a binary associative operator :c:`binOp(x,y)`, and an ordered set :c:`a[0] .. a[n-1]` and returns the ordered set :c:`a[0], binOp(a[0], a[1]), .., binOp(binOp(.., a[n-2]), a[n-1])`. A simple parallel algorithm to implement scan based on reduce can follow the following steps:
 
 1) **Up-sweep:** a balanced binary tree can be used to implement the reduce operation. The root of that tree represent the reduction value for the entire input. The left/right child of each node contains the reduction value for the left/right half the range this node represents. A leaf represents a reduction of the tile intially assigned to each core/processor. Hence, each node of the tree will contain a partial sum for subrange of the input.
 2) **Down-sweep:** these partial sums can be used to complete the scan operation. First, the identity element is insterted at the root of the tree. On each step, each node at the current level passes to its left child its own value, and it passes to its right child, :c:`binOp` applied to the value from the left child from **up-sweep** and its own value.
 
-This just a brief description of how scan can be implemented using fork-join. Hopefully, this makes the RFC somewhat self-contained for llvm audience new to parallel computing. For a complete and more detailed description, please refer to [psum90]_ and [spp12]_.
+This just a brief description of how scan can be implemented using fork-join. Hopefully, this makes the RFC somewhat self-contained for llvm audience new to parallel computing. For a complete and more detailed description, please refer to [3]_ and [2]_.
 
 1.2.6 Representation of static parallelism:
 -------------------------------------------
 
-* Representative enough for static parallelism (parallel loops, …)
+Representative enough for static parallelism (parallel loops, …)
 
 1.2.7 Representatitive of existing languages:
 ----------------------------------------------
 
-* Many existing languages (e.g. OpenMP and Cilk Plus) are designed using the fork-join model.
+Many existing languages (e.g. OpenMP and Cilk Plus) are designed using the fork-join model.
 
 1.2.8 Existense of prototypes:
 ------------------------------
 
-Prototypes already exist which include validating results of runtime improvements and lower implementation overhead. Please note that this section only provides an overview of the implementation details for [Tapir16]_ and [PIR]_. More details about the optimization opportunities and tooling support of both approaches can be found in other sections (**1.2.9** and **1.2.10**). We have two initial implementations:
+Prototypes already exist which include validating results of runtime improvements and lower implementation overhead. We have two initial implementations (Please note that this section only provides an overview of the implementation details for [1]_ and [4]_. More details about the optimization opportunities and tooling support of both approaches can be found in other sections: **1.2.9** and **1.2.10**):
 
-* [Tapir16]_: Tapir implements fork-join in a similar fashion to how things are described in that document. Tapir also contains an initial lowering pass that tagets Cilk Plus runtime. Instruction names adapted by this document are different from the ones used by Tapir. However, each pair of instruction names maps directly. Tapir's ``detach`` is ``fork`` here, ``reattach`` is ``halt``, and ``sync`` is ``join``.
+* Tapir [1]_: implements fork-join in a similar fashion to how things are described in that document. Tapir also contains an initial lowering pass that tagets Cilk Plus runtime. Instruction names adapted by this document are different from the ones used by Tapir. However, each pair of instruction names maps directly. Tapir's ``detach`` is ``fork`` here, ``reattach`` is ``halt``, and ``sync`` is ``join``.
 
-* [PIR]_: PIR takes a slightly different approach from Tapir. Like Tapir, PIR implements fork-join using only 3 instructions. However, unlike Tapir, the ``fork`` instruction can have more than 2 successor parallel blocks/tasks (as opposed to **forked** and **continuation** blocks instroduced above). Another difference is that ``join`` is a landpading style instruction that starts a basic block as opposed to a terminator instruction. All **forked** tasks merge to a block starting with a ``join`` instruction. The ``halt`` instruction takes 0 arguments and the hierarchy is maintained through a parallel region info and parallel task info data structures.
+* PIR [4]_: takes a slightly different approach from Tapir. Like Tapir, PIR implements fork-join using only 3 instructions. However, unlike Tapir, the ``fork`` instruction can have more than 2 successor parallel blocks/tasks (as opposed to **forked** and **continuation** blocks instroduced above). Another difference is that ``join`` is a landingpad style instruction that starts a basic block as opposed to a terminator instruction. All **forked** tasks merge to a block starting with a ``join`` instruction. The ``halt`` instruction takes 0 arguments and the hierarchy is maintained through a parallel region info and parallel task info data structures.
 
 1.2.9 Better optimization opportunities:
 ----------------------------------------
 
 * As hinted previously, embedding parallelism into the IR (as opposed to early outlining in the front end) provides new  optimization opportunities. This falls into 2 main categories:
     * Existing serial optimization passes: since parallel regions are not outlined into helper functions until later in the chain (i.e. before back end code emission), existing optimization passes be (mostly) run as-is to optimize across parallel regions.
-    * New parallel specific optimization: the parallel semantics of the extended IR can be exploited to device new optimizations to specific to parallel programs. For example, [Tapir16]_ investigates a new optimization pass that attempts to identify parallel loops and to transform them into divide-and-conquer [spp12]_ loops when it seems beneficial.
+    * New parallel specific optimization: the parallel semantics of the extended IR can be exploited to device new optimizations to specific to parallel programs. For example, [1]_ investigates a new optimization pass that attempts to identify parallel loops and to transform them into divide-and-conquer [2]_ loops when it seems beneficial.
 
-1.2.10 Better tooling support:
-------------------------------
+1.2.10 Good tooling support:
+----------------------------
 
-* Semantics simplicity enable better tooling support. For example:
-    * Race detection for compiler passes
-    * Replication of user bugs
+A large number of algorithms and tools for analyzing and debugging fork-join programs exists in the literature. These tools are mature enough (in terms of runtime and memory overhead) to be practically integrated into an industrial strength compiler framework like llvm. This section provides an overview of such tools.
+
+Performance models:
+-------------------
+
+A performance model for a parallel program can be used to analyze and understand the program's behavior when executed on a multiprocessor setup [12]_. Using such model can be used to come up with efficient time and space schedules of a parallel computation, if possible. Blumofe, et al. [13]_ develop a graph-theoretic model of multithreaded computation and also describe a runtime algorithm to compute such efficient schedules.
+
+Scalability profilers:
+----------------------
+
+Sometimes executing a parallel program on more processors/cores doesn't result in expected scalability. Ideally a parallel program should scale linearly as the number of avaiable processors increases. Profiling parallel code can help in pinpoiting bottlenecks in parallel programs. Schardl, et al. [11]_ describe a scalability profiler for Cilk implemented in llvm. The authors decribe the usage Cilkprof to diagnose a scalability bottleneck in an 1800-line parallel breadth-first search code. Such tool helped in rapid discovery of the bottleneck resulting in a speedup factor of 5.
+
+Race detectors:
+---------------
+
+A **determinacy race** [6]_ occurs when more than one parallel task accesses the same memory location and at least one of these accesses is a write. This results in non-determnestic behavior because different schedules of the same program can produce different results. Detecting determinacy races in a program can uncover some difficult to find bugs. A great amount of effort was investigated to develop race detection algorithms for the fork-join model (for example: [5]_, [6]_, [7]_, [8]_, [9]_, and [10]_). A recent paper by Utterback, et al. [10]_ implements a parallel race detection algorithm (WSP-Order) in an llvm based tool (C-RACER).
+
+Replication of user bugs:
+-------------------------
 
 1.2 Scope:
 ----------
@@ -359,10 +375,28 @@ Below are some examples for Cilk and OpenMP simple programs and their correspond
 References:
 ===========
 
-.. [Tapir16] Tao B. Schardl, William S. Moses, and Charles E. Leiserson, "Embedding Fork-Join Parallelism into LLVM IR", 19th Workshop on Compilers for Parallel Computing. **Available at:** https://cpc2016.infor.uva.es/wp-content/uploads/2016/06/CPC2016_paper_12.pdf
+.. [1] Tao B. Schardl, William S. Moses, and Charles E. Leiserson, "Embedding Fork-Join Parallelism into LLVM IR", 19th Workshop on Compilers for Parallel Computing. **Available at:** https://cpc2016.infor.uva.es/wp-content/uploads/2016/06/CPC2016_paper_12.pdf
 
-.. [spp12] McCool, Michael D., Arch D. Robison, and James Reinders. "Structured parallel programming: patterns for efficient computation". Elsevier, 2012.
+.. [2] McCool, Michael D., Arch D. Robison, and James Reinders. "Structured parallel programming: patterns for efficient computation". Elsevier, 2012.
 
-.. [psum90] Blelloch, Guy E. "Prefix sums and their applications." (1990).
+.. [3] Blelloch, Guy E. "Prefix sums and their applications." (1990).
 
-.. [PIR] Johannes Doerfert, Simon Moll, Kevin Streit, and Sebastian Hack, "A Parallel Intermediate Representation". [White Paper: http://compilers.cs.uni-saarland.de/people/doerfert/parallelcfg.pdf]
+.. [4] Johannes Doerfert, Simon Moll, Kevin Streit, and Sebastian Hack, "A Parallel Intermediate Representation". [White Paper: http://compilers.cs.uni-saarland.de/people/doerfert/parallelcfg.pdf]
+
+.. [5] Mellor-Crummey, John. "On-the-fly detection of data races for programs with nested fork-join parallelism." Proceedings of the 1991 ACM/IEEE conference on Supercomputing. ACM, 1991.
+
+.. [6] Feng, Mingdong, and Charles E. Leiserson. "Efficient detection of determinacy races in Cilk programs." Theory of Computing Systems 32.3 (1999): 301-326.
+
+.. [7] Raman, Raghavan, et al. "Efficient data race detection for async-finish parallelism." International Conference on Runtime Verification. Springer Berlin Heidelberg, 2010.
+
+.. [8] Raman, Raghavan, et al. "Scalable and precise dynamic datarace detection for structured parallelism." ACM SIGPLAN Notices 47.6 (2012): 531-542.
+
+.. [9] Bender, Michael A., et al. "On-the-fly maintenance of series-parallel relationships in fork-join multithreaded programs." Proceedings of the sixteenth annual ACM symposium on Parallelism in algorithms and architectures. ACM, 2004.
+
+.. [10] Utterback, Robert, et al. "Provably Good and Practically Efficient Parallel Race Detection for Fork-Join Programs." Proceedings of the 28th ACM Symposium on Parallelism in Algorithms and Architectures. ACM, 2016.
+
+.. [11] Schardl, Tao B., et al. "The cilkprof scalability profiler." Proceedings of the 27th ACM symposium on Parallelism in Algorithms and Architectures. ACM, 2015.
+
+.. [12] Frigo, Matteo. "Multithreaded programming in Cilk." Proceedings of the 2007 international workshop on Parallel symbolic computation. ACM, 2007.
+
+.. [13] Blumofe, Robert D., and Charles E. Leiserson. "Space-efficient scheduling of multithreaded computations." SIAM Journal on Computing 27.1 (1998): 202-229.
