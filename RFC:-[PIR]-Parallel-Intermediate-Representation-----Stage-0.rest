@@ -224,9 +224,11 @@ Prototypes already exist which include validating results of runtime improvement
 1.2.9 Better optimization opportunities:
 ----------------------------------------
 
-* As hinted previously, embedding parallelism into the IR (as opposed to early outlining in the front end) provides new  optimization opportunities. This falls into 2 main categories:
-    * Existing serial optimization passes: since parallel regions are not outlined into helper functions until later in the chain (i.e. before back end code emission), existing optimization passes be (mostly) run as-is to optimize across parallel regions.
-    * New parallel specific optimization: the parallel semantics of the extended IR can be exploited to device new optimizations to specific to parallel programs. For example, [1]_ investigates a new optimization pass that attempts to identify parallel loops and to transform them into divide-and-conquer [2]_ loops when it seems beneficial.
+As hinted previously, embedding parallelism into the IR (as opposed to early outlining in the front end) provides new  optimization opportunities. This falls into 2 main categories:
+  * Existing serial optimization passes: since parallel regions are not outlined into helper functions until later in the chain (i.e. before back end code emission), existing optimization passes can be (most of the time) run as-is to optimize across parallel regions.
+  * New parallel specific optimizations: the parallel semantics of the extended IR can be exploited to device new optimizations to specific to parallel programs. For example, [1]_ investigates a new optimization pass that attempts to identify parallel loops and to transform them into divide-and-conquer [2]_ loops when it seems beneficial.
+
+Please, see **section 5** for an outlook on proposed future extensions of PIR.
 
 1.2.10 Good tooling support:
 ----------------------------
@@ -371,6 +373,14 @@ Below are some examples for Cilk and OpenMP simple programs and their correspond
 4.4 Nested parallel loops:
 --------------------------
 
+5 Outlook:
+==========
+
+The aim of PIR is to provide a native representation of parallelism in llvm. To do this, constructs should be chosen so that they are representative enough for present and future parallel frameworks while not being too specific to one framework. Being representative of a parallel language/API while trying not to get too specific are 2 contradictory goals that need to be balanced. A **greatest common factor** of the present/future parallel theme is to be sought after.
+
+This document presents the first stage to reach that goal by advocating for a fork-join model. Next stages will deal with integrating increasingly more features of a general and representative parallel model. Each stage will try to provide an elaborate implementation of all the stages: front-end, middle-end, and back-end. To validate the proposed ideas, implementations in more than one parallel framework (e.g. Cilk, OpenMP, and OpenCL) should be provided.
+
+Concepts like memory models (storage classes) look like a natural next step. This will help writing more complex parallel programs that contain more than just isolated parallel tasks. Identification of parallel loops so that transformations and optimizations can be applied to these loops is also a natural step for the future.
 
 References:
 ===========
