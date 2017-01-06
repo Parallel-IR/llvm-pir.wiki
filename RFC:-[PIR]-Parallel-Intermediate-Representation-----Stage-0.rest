@@ -66,12 +66,12 @@ Threads in fork-join programs are cleanly nested. This provides us with a clear 
 1.2.3 Simple and quick implementation:
 --------------------------------------
 
-Minimality and semantics simplicity offer the advantage of implementation simplicity. As a result, support for new parallel frameworks can be easily and quickly implemented.
+Minimality and semantics simplicity offer the advantage of implementation simplicity. As a result, support for new parallel frameworks can be easily and quickly implemented. Pleas, see **section 1.2.8** for a brief description of 2 existing prototypes [1]_ and [4]_.
 
 1.2.4 Incremental integration into LLVM:
 ----------------------------------------
 
-We can support fork-join functionality in incremental stages. This document deals with stage 0; where we describe support for the simplest scenarios first. For example, no transformation of loops is described here; this will follow in later documents.
+We can support fork-join functionality in incremental stages. This document deals with stage 0; where we describe support for the simplest scenarios first. For example, no transformation of loops is described here; this will follow in later documents. Please, see **section 5** for an outlook of future stages.
 
 1.2.5 Lowest-level representation of parallelism:
 -------------------------------------------------
@@ -205,7 +205,7 @@ This just a brief description of how scan can be implemented using fork-join. Ho
 1.2.6 Representation of static parallelism:
 -------------------------------------------
 
-Representative enough for static parallelism (parallel loops, …)
+Fork-join is representative enough for static parallelism (parallel loops, …), for some examples of how static parallel loops are represented, see **section 4**.
 
 1.2.7 Representatitive of existing languages:
 ----------------------------------------------
