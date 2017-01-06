@@ -333,65 +333,217 @@ The syntax for a ``halt`` instruction looks like:
 
 Below are some examples for Cilk and OpenMP simple programs and their corresponding PIR code.
 
-4.1 Simplest case:
-------------------
+4.1 Simplest case (2 parallel threads):
+---------------------------------------
 
-+--------------------------------------+-----------------------------------------+--------------------------------------+
-|Cilk                                  |OpenMP                                   |PIR                                   |
-+======================================+=========================================+======================================+
-|| ``_Cilk_spawn foo();``              || ``#pragma omp parallel num_threads(2)``|| ``fork label %det, label %cont``    |
-|| ``foo();``                          || ``{``                                  || ``det:``                            |
-|| ``_Cilk_sync;``                     || ``foo();``                             || ``call void foo()``                 |
-|                                      || ``}``                                  || ``halt label %cont``                |
-|                                      +-----------------------------------------+|                                     |
-|                                      || ``#pragma omp task``                   || ``cont:``                           |
-|                                      || ``foo();``                             || ``call void foo()``                 |
-|                                      || ``foo();``                             || ``join label %join.lbl``            |
-|                                      || ``#pragma omp taskwait``               ||                                     |
-|                                      |                                         || ``join.lbl:``                       |
-|                                      |                                         || ``...``                             |
-|                                      |                                         |                                      |
-|                                      |                                         |                                      |
-|                                      |                                         |                                      |
-|                                      |                                         |                                      |
-+--------------------------------------+-----------------------------------------+--------------------------------------+
+Cilk:
+-----
+
+.. code:: c
+
+  _Cilk_spawn foo();
+  foo();
+  _Cilk_sync;
+
+OpenMP:
+-------
+
+.. code:: c
+
+  #pragma omp parallel num_threads(2)
+  {
+    foo();
+  }
+
+This snippet can also be written as:
+
+.. code:: c
+
+  #pragma omp task
+  foo();
+  foo();
+  #pragma omp taskwait
+
+PIR:
+----
+
+.. code:: llvm
+
+     fork label %det, label %cont
+   det:
+     call void foo()
+     halt label %cont
+   cont:
+     call void foo()
+     join label %join.lbl
+   join.lbl:
+     ...
 
 4.2 More than 2 threads:
-------------------------------------
+------------------------
 
-+--------------------------------------+-----------------------------------------+--------------------------------------+
-|Cilk                                  |OpenMP                                   |PIR                                   |
-+======================================+=========================================+======================================+
-|| ``_Cilk_spawn foo();``              || ``#pragma omp parallel num_threads(3)``|| ``fork label %det0, label %cont0``  |
-|| ``_Cilk_spawn foo();``              || ``{``                                  || ``det0:``                           |
-|| ``foo();``                          || ``foo();``                             || ``call void foo()``                 |
-|| ``_Cilk_sync;``                     || ``}``                                  || ``halt label %cont0``               |
-|                                      +-----------------------------------------+|                                     |
-|                                      || ``#pragma omp task``                   || ``cont0:``                          |
-|                                      || ``foo();``                             || ``fork label %det1, label %cont1``  |
-|                                      || ``#pragma omp task``                   ||                                     |
-|                                      || ``foo();``                             || ``det1:``                           |
-|                                      || ``foo();``                             || ``call void foo()``                 |
-|                                      || ``#pragma omp taskwait``               || ``halt label %cont1``               |
-|                                      |                                         ||                                     |
-|                                      |                                         || ``cont1:``                          |
-|                                      |                                         || ``call void foo()``                 |
-|                                      |                                         || ``join label %join.lbl``            |
-|                                      |                                         ||                                     |
-|                                      |                                         || ``join.lbl:``                       |
-|                                      |                                         || ``...``                             |
-|                                      |                                         |                                      |
-|                                      |                                         |                                      |
-|                                      |                                         |                                      |
-|                                      |                                         |                                      |
-+--------------------------------------+-----------------------------------------+--------------------------------------+
+Cilk:
+-----
+
+.. code:: c
+
+  _Cilk_spawn foo();
+  _Cilk_spawn foo();
+  foo();
+  _Cilk_sync;
+
+OpenMP:
+-------
+
+.. code:: c
+
+  #pragma omp parallel num_threads(2)
+  {
+    foo();
+  }
+
+This snippet can also be written as:
+
+.. code:: c
+
+  #pragma omp task
+  foo();
+  #pragma omp task
+  foo();
+  foo();
+  #pragma omp taskwait
+
+PIR:
+----
+
+.. code:: llvm
+
+     fork label %det0, label %cont0
+   det0:
+     call void foo()
+     halt label %cont0
+   cont0:
+     fork label %det1, label %cont1
+   det1:
+     call void foo()
+     halt label %cont1
+   cont1:
+     call void foo()
+     join label %join.lbl
+   join.lbl:
+     ...
 
 4.3 A Parallel loop:
 --------------------
 
+Cilk:
+-----
+
+.. code:: c
+
+   Cilk_for(int i=0 ; i<10 ; i++) {
+     foo(i);
+   }
+
+OpenMP:
+-------
+
+.. code:: c
+
+   #pragma omp parallel for
+   for (int i=0 ; i<10 ; i++) {
+     foo(i);
+   }
+
+PIR:
+----
+
+.. code:: llvm
+
+  for.head:
+    fork label %for.body, label %for.inc
+
+  for.body:
+    %1 = load i32, i32* %i, align 4
+    call void @foo(i32 %1)
+    halt label %for.inc
+
+  for.inc:
+    %2 = load i32, i32* %i, align 4
+    %inc = add nsw i32 %2, 1
+    store i32 %inc, i32* %i, align 4
+    %cmp = icmp slt i32 %inc, 10
+    br i1 %cmp, label %for.head, label %for.end
+
+  for.end:
+    join label join.lbl
+
+  join.lbl:
+    ...
+
+In the above snippet each iteration of the loop body is represented as a spawned task. There only a single :llvm:`fork` instruction with the loop body as its forked block (the basic-block labled :llvm:`for.body`) and the loop increment block is its continuation (the basic-block labeled :llvm:`for.inc`).
 
 4.4 Nested parallel loops:
 --------------------------
+
+Cilk:
+-----
+
+.. code:: c
+
+   Cilk_for(int i=0 ; i<10 ; i++) {
+     Cilk_for(int j=0 ; j<5 ; j++) {
+       foo(i, j);
+     }
+   }
+
+OpenMP:
+-------
+
+.. code:: c
+
+   #pragma omp parallel for collapse(2)
+   for (int i=0 ; i<10 ; i++) {
+     for (int j=0 ; j<5 ; j++) {
+       foo(i, j);
+     }
+   }
+
+PIR:
+----
+
+.. code:: llvm
+
+  outfor.head:
+    fork label %outfor.body, label %outfor.inc
+  outfor.body:
+    store i32 0, i32* %j, align 4
+    br label %infor.head
+  infor.head:
+    fork label %infor.body, label %infor.inc
+  infor.body:
+    %2 = load i32, i32* %i, align 4
+    %3 = load i32, i32* %j, align 4
+    call void @foo(i32 %2, i32 %3)
+    halt label %infor.inc
+  infor.inc:
+    %4 = load i32, i32* %j, align 4
+    %ininc = add nsw i32 %4, 1
+    store i32 %ininc, i32* %j, align 4
+    %incmp = icmp slt i32 %ininc, 5
+    br i1 %incmp, label %infor.head, label %infor.end
+  infor.end:
+    halt label %outfor.inc
+  outfor.inc:
+    %5 = load i32, i32* %i, align 4
+    %outinc = add nsw i32 %5, 1
+    store i32 %outinc, i32* %i, align 4
+    %outcmp = icmp slt i32 %outinc, 10
+    br i1 %outcmp, label %outfor.head, label %outfor.end
+  outfor.end:
+    join label join.lbl
+  join.lbl:
+    ...
 
 5 Outlook:
 ==========
@@ -400,7 +552,7 @@ The aim of PIR is to provide a native representation of parallelism in llvm. To 
 
 This document presents the first stage to reach that goal by advocating for a fork-join model. Next stages will deal with integrating increasingly more features of a general and representative parallel model. Each stage will try to provide an elaborate implementation of all the stages: front-end, middle-end, and back-end. To validate the proposed ideas, implementations in more than one parallel framework (e.g. Cilk, OpenMP, and OpenCL) should be provided.
 
-Concepts like memory models (storage classes) look like a natural next step. This will help writing more complex parallel programs that contain more than just isolated parallel tasks. Identification of parallel loops so that transformations and optimizations can be applied to these loops is also a natural step for the future.
+Concepts like memory models (storage classes, data enviroments) look like a natural next step. This will help writing more complex parallel programs that contain more than just isolated parallel tasks. Identification of parallel loops so that transformations and optimizations can be applied to these loops is also a natural step for the future.
 
 References:
 ===========
