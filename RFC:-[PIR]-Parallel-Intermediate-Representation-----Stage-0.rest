@@ -228,6 +228,26 @@ As hinted previously, embedding parallelism into the IR (as opposed to early out
   * Existing serial optimization passes: since parallel regions are not outlined into helper functions until later in the chain (i.e. before back end code emission), existing optimization passes can be (most of the time) run as-is to optimize across parallel regions.
   * New parallel specific optimizations: the parallel semantics of the extended IR can be exploited to device new optimizations to specific to parallel programs. For example, [1]_ investigates a new optimization pass that attempts to identify parallel loops and to transform them into divide-and-conquer [2]_ loops when it seems beneficial.
 
+Since this is a collaboration effort between PIR [4]_ and Tapir [1]_, we present below some of the optimizations proposed by both:
+
+* Optimization proposed by PIR [4]_:
+
+  1) **Dominance:**
+
+    a) **Local Dominance:** enusres that a dominated point/value was reached/computed by the current thread, thus is locally available. This can be used for systems with high commincation costs between concurrently running parts (e.g., distributed machines) as it will prevent optimizations from introducing additional scalar communication.
+
+    b) **Global Dominance:** ensures that a dominated point/value was reachec/communicated by any thread. This can be used for systems with low communication costs between concurrently running parts (e.g., a multi-core chip) as it will allow optimizations to introduce additional scalar communication, e.g., in order to increase parallelism throughput.
+
+* Optimization proposed by Tapir [1]_:
+
+  1) **Common-subexpression elimination (CSE):** is a good example of a serial optimization that would work as-is with fork-join. This is a pass that would miss optimization opportunities across the serial-parallel boundaries in current mainstream compilers due to early function outlining of parallel code.
+
+  2) **Loop-invariant code motion (LICM):** [14]_ is an example of an optimization that needs a simple modification to work properly with the instructions presented here. Tapir describes a simple change to LICM pass to work properly with parallel loops by considering their serial elisions (which can be obtained be ignoring one edge in the CFG).
+
+  3) **Tail-recursion elimination (TRE):** [14]_ is another example of an llvm serial pass that needs a minor modification. Tapir describes TRE pass modification by ignoring the ``join`` instructions.
+
+  4) **Parallel-loop spawning:** is a new optimization loops that tries to identify parallel loops and to transform them into divide-and-conquer loops when it seems beneficial.
+
 Please, see **section 5** for an outlook on proposed future extensions of PIR.
 
 1.2.10 Good tooling support:
@@ -410,3 +430,5 @@ References:
 .. [12] Frigo, Matteo. "Multithreaded programming in Cilk." Proceedings of the 2007 international workshop on Parallel symbolic computation. ACM, 2007.
 
 .. [13] Blumofe, Robert D., and Charles E. Leiserson. "Space-efficient scheduling of multithreaded computations." SIAM Journal on Computing 27.1 (1998): 202-229.
+
+.. [14] Steven S. Muchnick. Advanced compiler design implementation. Morgan Kaufmann, 1997.
