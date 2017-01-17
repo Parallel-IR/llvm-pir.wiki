@@ -23,22 +23,22 @@ This document describes a starting point to integrate such an extension into LLV
 
 The LLVM compiler framework offers support for dynamic multithreading, such as provided by Cilk Plus and OpenMP. However, an important limitation is the way LLVM handles parallel constructs. The front-end of the compiler (e.g. clang) is responsible for lowering parallel constructs to the corresponding runtime API calls. This lowering process is performed in 2 steps. First, the statements that are supposed to be executed in parallel are lifted into a helper function (early outlining). Next, the parallel construct is replaced by a call to a library function in runtime API of the corresponding parallel extension. Since it is performed in the front-end, the function outlining process prevents potential optimization opportunities in the middle-end. Any intra-procedural optimization can not be applied across the boundaries of a parallel region since it has been lifted into separate function. At the same time inter-procedural optimizations are not applicable as the runtime API calls are not known to them.
 
-1.1.2 Why fork-join parallelism?
-----------------------------------
-[JD: I would kill this subsection
-When it comes to supporting explicit parallelism, two main models can be considered:
-
-1) Task or fork-join parallelism. In this model, a master thread forks/spawns one or more threads to be executed on multiple cores/processors. Each core/processor executes a potentially different piece of code from other cores/processors.
-2) Data or SIMD parallelism. In this model, multiple cores process different portions of the input data using the same "kernel".
-
-This extension proposes to use fork-join as the underlying model to represent parallelism. Some of the reasons that justify this choice are:
-
-* Minimal extension to the exisitng IR.
-* Simple semantics.
-* Lowest-level representation of parallelism.
-* Better tooling support.
-
-A detailed description of these reasons is provided is section 1.2.
+.. 1.1.2 Why fork-join parallelism?
+.. ----------------------------------
+.. 
+.. When it comes to supporting explicit parallelism, two main models can be considered:
+.. 
+.. 1) Task or fork-join parallelism. In this model, a master thread forks/spawns one or more threads to be executed on multiple cores/processors. Each core/processor executes a potentially different piece of code from other cores/processors.
+.. 2) Data or SIMD parallelism. In this model, multiple cores process different portions of the input data using the same "kernel".
+.. 
+.. This extension proposes to use fork-join as the underlying model to represent parallelism. Some of the reasons that justify this choice are:
+.. 
+.. * Minimal extension to the exisitng IR.
+.. * Simple semantics.
+.. * Lowest-level representation of parallelism.
+.. * Better tooling support.
+.. 
+.. A detailed description of these reasons is provided is section 1.2.
 
 1.2 Advantages of fork-join parallelism:
 ----------------------------------------
