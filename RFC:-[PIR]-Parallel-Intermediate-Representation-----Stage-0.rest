@@ -25,8 +25,8 @@ The LLVM compiler framework offers support for dynamic multithreading, such as p
 
 1.1.2 Why fork-join parallelism?
 ----------------------------------
-
-When it comes to supporting explicit parallelism, 2 main models can be considered:
+[JD: I would kill this subsection
+When it comes to supporting explicit parallelism, two main models can be considered:
 
 1) Task or fork-join parallelism. In this model, a master thread forks/spawns one or more threads to be executed on multiple cores/processors. Each core/processor executes a potentially different piece of code from other cores/processors.
 2) Data or SIMD parallelism. In this model, multiple cores process different portions of the input data using the same "kernel".
