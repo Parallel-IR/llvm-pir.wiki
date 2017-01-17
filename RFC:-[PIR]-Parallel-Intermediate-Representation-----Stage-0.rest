@@ -10,14 +10,14 @@ Request for Change: Parallel Intermediate Representation (PIR) --- Stage 0
 Preview
 =======
 
-This document describes an extension to llvm's Intermediate Representation (IR) to natively support fork-join parallelism. Stage 0 refers to the fact that the object of this document is to support the most basic form of fork-join parallelism. Later documents will follow to describe IR extensions for increasingly complex parallel constructs. This work is part of an ongoing a collaboration between Saarland University and MIT. The main goal is to enable better optimizations of parallel programs in mainstream compilers while keeping modifications to the workflow of these compilers to a minimum.
+This document describes an extension to LLVM's Intermediate Representation (IR) to natively support fork-join parallelism. Stage 0 refers to the fact that the object of this document is to support the most basic form of fork-join parallelism. Later documents will follow to describe IR extensions for increasingly complex parallel constructs. This work is part of an ongoing a collaboration between Saarland University and MIT. The main goal is to enable better optimizations of parallel programs in mainstream compilers while keeping modifications to the workflow of these compilers to a minimum.
 
 1 Introduction
 ===============
 
 The proposed IR extension is intended to overcome some limitations in current mainstream compilers when it comes to representing and optimizing parallel programs.
 
-This document describes a starting point to integrate such extensions into llvm. It describes why we need to extend the IR in the first place, motivates for using fork-join parallelism as the underlying model, explains the design goals behind the extension, and specifies the syntax and semantics of 3 new IR instructions.
+This document describes a starting point to integrate such extensions into LLVM. It describes why we need to extend the IR in the first place, motivates for using fork-join parallelism as the underlying model, explains the design goals behind the extension, and specifies the syntax and semantics of 3 new IR instructions.
 
 1.1 Motivation
 --------------
@@ -25,7 +25,7 @@ This document describes a starting point to integrate such extensions into llvm.
 1.1.1 Why extend the IR?
 ------------------------
 
-The llvm compiler framework offers linguistic support for dynamic multithreading, such as provided by Cilk Plus and OpenMP linguistic extensions for fork-join parallelism. However, an important limitation lies in how llvm handles constructs offered by these parallel extensions. The front end of the compiler (e.g. clang) is responsible for lowering parallel constructs to the corresponding runtime API calls. This lowering process is performed in 2 steps. First, the parallel region (the statements that are supposed to be executed in parallel, if possible) is lifted into a helper function. This process is know as function outlining. Next, the parallel construct is replaced by a call to a library function in runtime API of the corresponding parallel extension. Since it is performed at the front end, the function outlining process wastes a lot of potential optimization opportunities. Any inter-procedural optimization pass wouldn't work across the boundaries of parallel regions since they get lifted into separate functions.
+The LLVM compiler framework offers linguistic support for dynamic multithreading, such as provided by Cilk Plus and OpenMP linguistic extensions for fork-join parallelism. However, an important limitation lies in how LLVM handles constructs offered by these parallel extensions. The front end of the compiler (e.g. clang) is responsible for lowering parallel constructs to the corresponding runtime API calls. This lowering process is performed in 2 steps. First, the parallel region (the statements that are supposed to be executed in parallel, if possible) is lifted into a helper function. This process is know as function outlining. Next, the parallel construct is replaced by a call to a library function in runtime API of the corresponding parallel extension. Since it is performed at the front end, the function outlining process wastes a lot of potential optimization opportunities. Any inter-procedural optimization pass wouldn't work across the boundaries of parallel regions since they get lifted into separate functions.
 
 1.1.2 Why fork-join parallelism?
 ----------------------------------
@@ -56,7 +56,7 @@ Minimal extension to the existing IR is needed. Only 3 new terminators are to be
 2) ``hatl``: marks the end of a forked parallel task. One possible way to implement ``halt`` is by adding its "sibling" continuation block as the target argument. This represents the idea of asymmetric parallelism as introduced by [1]_. One advantage of asymmetric parallelism is that sequntial semantics of the program are clear from its CFG. However, since the edge from a forked block to a continuation block doesn't necessarily represent an actual control flow during the runtime, another option to implement ``halt`` is not to be a 0-argument instruction. We can still maintian the hierarchy of a programs parallel regions by implementing a data structure containing the parallel region information. We can also have a structure for each task that references its parent region.
 3) ``join``: marks a synchornization point or barrier for a parallel region. Once a ``join`` terminator is reached by a thread, execution stops in that thread till the all tasks spawned by the parallel region in the thread finish their work. 
 
-The details of these instruction is explained in more detail in section **3 Instruction Specification** below. The small number of new instructions makes it easier to implement and integrate in an existing framework like llvm.
+The details of these instruction is explained in more detail in section **3 Instruction Specification** below. The small number of new instructions makes it easier to implement and integrate in an existing framework like LLVM.
 
 1.2.2 Simple semantics:
 -----------------------
@@ -116,7 +116,7 @@ As a practical example, the above description matches `cilks's implementation of
                           
 :c:`low` and :c:`high` params specify the range of iterations to processed. :c:`body` is a lambda function representing the loop body. And :c:`grain` specifies the size of subproblems to be executed sequentially by a single thread.
 
-As another example, is the current implementation of OpenMP's :c:`#pragma omp parallel for` in llvm/clang. It's noted that in that case, direct fork-join parallelism is used as opposed to divide-and-conquer. The following code snippet:
+As another example, is the current implementation of OpenMP's :c:`#pragma omp parallel for` in LLVM/clang. It's noted that in that case, direct fork-join parallelism is used as opposed to divide-and-conquer. The following code snippet:
 
 .. code:: c
 
@@ -200,7 +200,7 @@ An inclusive scan [3]_ takes a binary associative operator :c:`binOp(x,y)`, and 
 1) **Up-sweep:** a balanced binary tree can be used to implement the reduce operation. The root of that tree represent the reduction value for the entire input. The left/right child of each node contains the reduction value for the left/right half the range this node represents. A leaf represents a reduction of the tile intially assigned to each core/processor. Hence, each node of the tree will contain a partial sum for subrange of the input.
 2) **Down-sweep:** these partial sums can be used to complete the scan operation. First, the identity element is insterted at the root of the tree. On each step, each node at the current level passes to its left child its own value, and it passes to its right child, :c:`binOp` applied to the value from the left child from **up-sweep** and its own value.
 
-This just a brief description of how scan can be implemented using fork-join. Hopefully, this makes the RFC somewhat self-contained for llvm audience new to parallel computing. For a complete and more detailed description, please refer to [3]_ and [2]_.
+This just a brief description of how scan can be implemented using fork-join. Hopefully, this makes the RFC somewhat self-contained for LLVM audience new to parallel computing. For a complete and more detailed description, please refer to [3]_ and [2]_.
 
 1.2.6 Representation of static parallelism:
 -------------------------------------------
@@ -244,7 +244,7 @@ Since this is a collaboration effort between PIR [4]_ and Tapir [1]_, we present
 
   2) **Loop-invariant code motion (LICM):** [14]_ is an example of an optimization that needs a simple modification to work properly with the instructions presented here. Tapir describes a simple change to LICM pass to work properly with parallel loops by considering their serial elisions (which can be obtained be ignoring one edge in the CFG).
 
-  3) **Tail-recursion elimination (TRE):** [14]_ is another example of an llvm serial pass that needs a minor modification. Tapir describes TRE pass modification by ignoring the ``join`` instructions.
+  3) **Tail-recursion elimination (TRE):** [14]_ is another example of an LLVM serial pass that needs a minor modification. Tapir describes TRE pass modification by ignoring the ``join`` instructions.
 
   4) **Parallel-loop spawning:** is a new optimization loops that tries to identify parallel loops and to transform them into divide-and-conquer loops when it seems beneficial.
 
@@ -253,7 +253,7 @@ Please, see **section 5** for an outlook on proposed future extensions of PIR.
 1.2.10 Good tooling support:
 ----------------------------
 
-A large number of algorithms and tools for analyzing and debugging fork-join programs exists in the literature. These tools are mature enough (in terms of runtime and memory overhead) to be practically integrated into an industrial strength compiler framework like llvm. This section provides an overview of such tools.
+A large number of algorithms and tools for analyzing and debugging fork-join programs exists in the literature. These tools are mature enough (in terms of runtime and memory overhead) to be practically integrated into an industrial strength compiler framework like LLVM. This section provides an overview of such tools.
 
 Performance models:
 -------------------
@@ -263,12 +263,12 @@ A performance model for a parallel program can be used to analyze and understand
 Scalability profilers:
 ----------------------
 
-Sometimes executing a parallel program on more processors/cores doesn't result in expected scalability. Ideally a parallel program should scale linearly as the number of avaiable processors increases. Profiling parallel code can help in pinpoiting bottlenecks in parallel programs. Schardl, et al. [11]_ describe a scalability profiler for Cilk implemented in llvm. The authors decribe the usage Cilkprof to diagnose a scalability bottleneck in an 1800-line parallel breadth-first search code. Such tool helped in rapid discovery of the bottleneck resulting in a speedup factor of 5.
+Sometimes executing a parallel program on more processors/cores doesn't result in expected scalability. Ideally a parallel program should scale linearly as the number of avaiable processors increases. Profiling parallel code can help in pinpoiting bottlenecks in parallel programs. Schardl, et al. [11]_ describe a scalability profiler for Cilk implemented in LLVM. The authors decribe the usage Cilkprof to diagnose a scalability bottleneck in an 1800-line parallel breadth-first search code. Such tool helped in rapid discovery of the bottleneck resulting in a speedup factor of 5.
 
 Race detectors:
 ---------------
 
-A **determinacy race** [6]_ occurs when more than one parallel task accesses the same memory location and at least one of these accesses is a write. This results in non-determnestic behavior because different schedules of the same program can produce different results. Detecting determinacy races in a program can uncover some difficult to find bugs. A great amount of effort was investigated to develop race detection algorithms for the fork-join model (for example: [5]_, [6]_, [7]_, [8]_, [9]_, and [10]_). A recent paper by Utterback, et al. [10]_ implements a parallel race detection algorithm (WSP-Order) in an llvm based tool (C-RACER).
+A **determinacy race** [6]_ occurs when more than one parallel task accesses the same memory location and at least one of these accesses is a write. This results in non-determnestic behavior because different schedules of the same program can produce different results. Detecting determinacy races in a program can uncover some difficult to find bugs. A great amount of effort was investigated to develop race detection algorithms for the fork-join model (for example: [5]_, [6]_, [7]_, [8]_, [9]_, and [10]_). A recent paper by Utterback, et al. [10]_ implements a parallel race detection algorithm (WSP-Order) in an LLVM based tool (C-RACER).
 
 Replication of user bugs:
 -------------------------
@@ -276,7 +276,7 @@ Replication of user bugs:
 1.2 Scope:
 ----------
 
-The proposed extensions affect the middle and back end stages of the llvm compiler framework. No description of front end changes will be included here since these are implementation details that won't contribute to the specific subject of the document. Also, it is important to emphasize that this document describes stage 0; where (1) the new IR instructions are described and (2) transformations for the simplest parallel programs are described.
+The proposed extensions affect the middle and back end stages of the LLVM compiler framework. No description of front end changes will be included here since these are implementation details that won't contribute to the specific subject of the document. Also, it is important to emphasize that this document describes stage 0; where (1) the new IR instructions are described and (2) transformations for the simplest parallel programs are described.
 
 2 Design Goals:
 ===============
@@ -548,7 +548,7 @@ PIR:
 5 Outlook:
 ==========
 
-The aim of PIR is to provide a native representation of parallelism in llvm. To do this, constructs should be chosen so that they are representative enough for present and future parallel frameworks while not being too specific to one framework. Being representative of a parallel language/API while trying not to get too specific are 2 contradictory goals that need to be balanced. A **greatest common factor** of the present/future parallel theme is to be sought after.
+The aim of PIR is to provide a native representation of parallelism in LLVM. To do this, constructs should be chosen so that they are representative enough for present and future parallel frameworks while not being too specific to one framework. Being representative of a parallel language/API while trying not to get too specific are 2 contradictory goals that need to be balanced. A **greatest common factor** of the present/future parallel theme is to be sought after.
 
 This document presents the first stage to reach that goal by advocating for a fork-join model. Next stages will deal with integrating increasingly more features of a general and representative parallel model. Each stage will try to provide an elaborate implementation of all the stages: front-end, middle-end, and back-end. To validate the proposed ideas, implementations in more than one parallel framework (e.g. Cilk, OpenMP, and OpenCL) should be provided.
 
