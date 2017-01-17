@@ -10,7 +10,7 @@ Request for Change: Parallel Intermediate Representation (PIR) --- Stage 0
 Preview
 =======
 
-This document describes an extension to LLVM's Intermediate Representation (IR) to natively support fork-join parallelism. Stage 0 will bring the most basic form of fork-join parallelism into the IR. Later stages wile follow to describe extensions for increasingly powerful constructs. This work is part of an ongoing a collaboration between MIT and Saarland University. The main goal is to enable optimization of parallel programs in LLVM while keeping modifications at a minimum.
+This document describes an extension to LLVM's Intermediate Representation (IR) to natively support fork-join parallelism. Stage 0 will bring the most basic form of fork-join parallelism into the IR. Later stages will follow to describe extensions for increasingly powerful constructs. This work is part of an ongoing a collaboration between MIT and Saarland University. The main goal is to enable optimization of parallel programs in LLVM while keeping modifications at a minimum.
 
 1 Introduction
 ===============
