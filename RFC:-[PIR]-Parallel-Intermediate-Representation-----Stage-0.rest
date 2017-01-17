@@ -15,9 +15,8 @@ This document describes an extension to LLVM's Intermediate Representation (IR) 
 1 Introduction
 ===============
 
-The proposed IR extension is intended to overcome some limitations in current mainstream compilers when it comes to representing and optimizing parallel programs.
-
-This document describes a starting point to integrate such extensions into LLVM. It describes why we need to extend the IR in the first place, motivates for using fork-join parallelism as the underlying model, explains the design goals behind the extension, and specifies the syntax and semantics of 3 new IR instructions.
+The proposed IR extension is intended to overcome limitations when it comes to representing and optimizing parallel programs.
+This document describes a starting point to integrate such an extension into LLVM. It describes why we need to extend the IR in the first place, motivates fork-join parallelism as the underlying model, explains the design goals behind the extension, and specifies the syntax and semantics of 3 new IR instructions.
 
 1.1 Motivation
 --------------
