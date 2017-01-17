@@ -21,7 +21,7 @@ This document describes a starting point to integrate such an extension into LLV
 1.1 Motivation
 --------------
 
-The LLVM compiler framework offers support for dynamic multithreading, such as provided by Cilk Plus and OpenMP. However, an important limitation is the way LLVM handles parallel constructs. The front end of the compiler (e.g. clang) is responsible for lowering parallel constructs to the corresponding runtime API calls. This lowering process is performed in 2 steps. First, the statements that are supposed to be executed in parallel are lifted into a helper function (early outlining). Next, the parallel construct is replaced by a call to a library function in runtime API of the corresponding parallel extension. Since it is performed at the front end, the function outlining process prevents potential optimization opportunities in the middle-end. Any intra-procedural optimization can not be applied across the boundaries of a parallel region since it has been lifted into separate function. At the same time inter-procedural optimizations are not applicable as the runtime API calls are not known to them.
+The LLVM compiler framework offers support for dynamic multithreading, such as provided by Cilk Plus and OpenMP. However, an important limitation is the way LLVM handles parallel constructs. The front-end of the compiler (e.g. clang) is responsible for lowering parallel constructs to the corresponding runtime API calls. This lowering process is performed in 2 steps. First, the statements that are supposed to be executed in parallel are lifted into a helper function (early outlining). Next, the parallel construct is replaced by a call to a library function in runtime API of the corresponding parallel extension. Since it is performed in the front-end, the function outlining process prevents potential optimization opportunities in the middle-end. Any intra-procedural optimization can not be applied across the boundaries of a parallel region since it has been lifted into separate function. At the same time inter-procedural optimizations are not applicable as the runtime API calls are not known to them.
 
 1.1.2 Why fork-join parallelism?
 ----------------------------------
@@ -220,7 +220,7 @@ Prototypes already exist which include validating results of runtime improvement
 1.2.9 Better optimization opportunities:
 ----------------------------------------
 
-As hinted previously, embedding parallelism into the IR (as opposed to early outlining in the front end) provides new  optimization opportunities. This falls into 2 main categories:
+As hinted previously, embedding parallelism into the IR (as opposed to early outlining in the front-end) provides new  optimization opportunities. This falls into 2 main categories:
   * Existing serial optimization passes: since parallel regions are not outlined into helper functions until later in the chain (i.e. before back end code emission), existing optimization passes can be (most of the time) run as-is to optimize across parallel regions.
   * New parallel specific optimizations: the parallel semantics of the extended IR can be exploited to device new optimizations to specific to parallel programs. For example, [1]_ investigates a new optimization pass that attempts to identify parallel loops and to transform them into divide-and-conquer [2]_ loops when it seems beneficial.
 
@@ -272,7 +272,7 @@ Replication of user bugs:
 1.2 Scope:
 ----------
 
-The proposed extensions affect the middle and back end stages of the LLVM compiler framework. No description of front end changes will be included here since these are implementation details that won't contribute to the specific subject of the document. Also, it is important to emphasize that this document describes stage 0; where (1) the new IR instructions are described and (2) transformations for the simplest parallel programs are described.
+The proposed extensions affect the middle and back end stages of the LLVM compiler framework. No description of front-end changes will be included here since these are implementation details that won't contribute to the specific subject of the document. Also, it is important to emphasize that this document describes stage 0; where (1) the new IR instructions are described and (2) transformations for the simplest parallel programs are described.
 
 2 Design Goals:
 ===============
