@@ -46,9 +46,9 @@ The LLVM compiler framework offers support for dynamic multithreading, such as p
 1.2.1 Minimal IR extension:
 ---------------------------
 
-Minimal extension to the existing IR is needed. Only 3 new terminators are to be added:
+Minimal extension to the existing IR is needed. Only three new terminators are to be added:
 
-1) ``fork``: marks the begining of parallel (sub)region. Every ``fork`` has 2 successor blocks which represent 2 parallel tasks to be executed by the runtime. We call these 2 tasks the **forked** and **continuation** tasks or blocks. Nested forking is supported so that a forked or a continuation can have ``fork`` terminators as well.
+1) ``fork``: marks the begining of parallel (sub)region. Every ``fork`` has two successor blocks which represent two parallel tasks to be executed by the runtime. We call these two tasks the **forked** and **continuation** tasks or blocks. Nested forking is supported so that a forked or a continuation can have ``fork`` terminators as well.
 2) ``hatl``: marks the end of a forked parallel task. One possible way to implement ``halt`` is by adding its "sibling" continuation block as the target argument. This represents the idea of asymmetric parallelism as introduced by [1]_. One advantage of asymmetric parallelism is that sequntial semantics of the program are clear from its CFG. However, since the edge from a forked block to a continuation block doesn't necessarily represent an actual control flow during the runtime, another option to implement ``halt`` is not to be a 0-argument instruction. We can still maintian the hierarchy of a programs parallel regions by implementing a data structure containing the parallel region information. We can also have a structure for each task that references its parent region.
 3) ``join``: marks a synchornization point or barrier for a parallel region. Once a ``join`` terminator is reached by a thread, execution stops in that thread till the all tasks spawned by the parallel region in the thread finish their work. 
 
