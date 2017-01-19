@@ -263,7 +263,7 @@ A performance model for a parallel program can be used to analyze and understand
 Scalability profilers:
 ----------------------
 
-Sometimes executing a parallel program on more processors/cores doesn't result in expected scalability. Ideally a parallel program should scale linearly as the number of available processors increases. Profiling parallel code can help in pinpointing bottlenecks in parallel programs. Schardl, et al. [11]_ describe a scalability profiler for Cilk implemented in LLVM. The authors describe the usage Cilkprof to diagnose a scalability bottleneck in an 1800-line parallel breadth-first search code. Such tool helped in rapid discovery of the bottleneck resulting in a speedup factor of 5.
+Sometimes executing a parallel program on more processors/cores does not result in expected scalability. Ideally a parallel program should scale linearly as the number of available processors increases. Profiling parallel code can help in pinpointing bottlenecks in parallel programs. Schardl, et al. [11]_ describe a scalability profiler for Cilk implemented in LLVM. The authors describe the usage Cilkprof to diagnose a scalability bottleneck in an 1800-line parallel breadth-first search code. Such tool helped in rapid discovery of the bottleneck resulting in a speedup factor of 5x.
 
 Race detectors:
 ---------------
