@@ -179,8 +179,8 @@ A reduction [3]_ combines every element in a collection into a single element us
        return reduction;
      } else {
        unsigned middle = lower+(upper-lower)/2u;
-       T reduction1 = fork RecursiveMap(lower, middle, grainsize, f);
-       T reduction2 = RecursiveMap(middle, upper, grainsize, f);
+       T reduction1 = fork RecursiveReduce(lower, middle, grainsize, f);
+       T reduction2 = RecursiveReduce(middle, upper, grainsize, f);
        join();
        return op(reduction1, reductrion2);
      }
