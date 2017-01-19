@@ -401,7 +401,7 @@ OpenMP:
 
 .. code:: c
 
-  #pragma omp parallel num_threads(2)
+  #pragma omp parallel num_threads(3)
   {
     foo();
   }
@@ -423,17 +423,22 @@ PIR:
 .. code:: llvm
 
      fork label %det0, label %cont0
+
    det0:
      call void foo()
      halt label %cont0
+
    cont0:
      fork label %det1, label %cont1
+
    det1:
      call void foo()
      halt label %cont1
+
    cont1:
      call void foo()
      join label %join.lbl
+
    join.lbl:
      ...
 
