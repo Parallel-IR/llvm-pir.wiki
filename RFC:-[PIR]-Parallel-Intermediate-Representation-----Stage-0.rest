@@ -52,7 +52,7 @@ Minimal extension to the existing IR is needed. Only three new terminators are t
 2) ``halt``: marks the end of a forked task/block. The "sibling" continuation block (see ``fork`` above) is the operand of the ``halt`` terminator. This represents the idea of asymmetric parallelism as introduced by [1]_. One advantage of asymmetric parallelism is that sequential semantics of the program are clear from its CFG (ref. [1]_). Note that the edge from a forked block to a continuation block (the one introduced by the ``halt``) does only represent actual control flow in the sequential program version not the parallel one.
 3) ``join``: marks a synchronization point or barrier for a parallel region. Once a ``join`` terminator is reached by a thread, execution stops in that thread till the all tasks spawned by the parallel region in the thread finish their work. A parallel region without a ``join`` represents OpenMPs "nowait" parallelism (example below).
 
-The details of these instruction is explained in more detail in section **3 Instruction Specification** below. The small number of new instructions makes it easier to implement and integrate in an existing framework like LLVM.
+The details of these instruction is explained in more detail in section **3 Instruction Specification**. The small number of new instructions and the fact that all of them are terminators makes it easier to implement and integrate in the existing LLVM framework.
 
 1.2.2 Simple semantics:
 -----------------------
