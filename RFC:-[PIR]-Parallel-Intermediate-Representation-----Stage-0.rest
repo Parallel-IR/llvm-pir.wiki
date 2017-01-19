@@ -232,9 +232,10 @@ Since this is a collaboration effort between PIR [4]_ and Tapir [1]_, we present
 
   1) **Dominance:**
 
-    a) **Local Dominance:** ensures that a dominated point/value was reached/computed by the current thread, thus is locally available. This can be used for systems with high commination costs between concurrently running parts (e.g., distributed machines) as it will prevent optimizations from introducing additional scalar communication.
+    1) **Local Dominance:** ensures that a dominated point/value was reached/computed by the current thread, thus is locally available. This can be used for systems with high commination costs between concurrently running parts (e.g., distributed machines) as it will prevent optimizations from introducing additional scalar communication.
     Note that Local Dominance is equal to the current CFG based dominance.
-    b) **Global Dominance:** ensures that a dominated point/value was reached by *any* thread. This can be used for systems with low communication costs between concurrently running parts (e.g., a multi-core chip) as it will allow optimizations to introduce additional scalar communication, e.g., in order to increase parallelism throughput.
+
+    2) **Global Dominance:** ensures that a dominated point/value was reached by *any* thread. This can be used for systems with low communication costs between concurrently running parts (e.g., a multi-core chip) as it will allow optimizations to introduce additional scalar communication, e.g., in order to increase parallelism throughput.
 
 
 * Optimization proposed by Tapir [1]_:
