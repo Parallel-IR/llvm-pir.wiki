@@ -369,14 +369,18 @@ PIR:
 
 .. code:: llvm
 
-     fork label %det, label %cont
-   det:
+  parallel_begin:
+     fork label %forked, label %continuation
+
+   forked:
      call void foo()
-     halt label %cont
-   cont:
+     halt label %continuation
+
+   continuation:
      call void foo()
-     join label %join.lbl
-   join.lbl:
+     join label %post_parallel_block
+
+   post_parallel_block::
      ...
 
 4.2 More than 2 threads:
