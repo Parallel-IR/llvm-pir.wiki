@@ -273,6 +273,9 @@ A **determinacy race** [6]_ occurs when more than one parallel task accesses the
 Replication of user bugs:
 -------------------------
 
+tbd.
+
+
 1.2 Scope:
 ----------
 
