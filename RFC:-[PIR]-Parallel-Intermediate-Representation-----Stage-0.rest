@@ -67,7 +67,7 @@ Minimality and semantics simplicity offer the advantage of implementation simpli
 1.2.4 Incremental integration into LLVM:
 ----------------------------------------
 
-We can support fork-join functionality in incremental stages. This document deals with stage 0; where we describe support for the simplest scenarios first. For example, no transformation of loops is described here; this will follow in later documents. Please, see **section 5** for an outlook of future stages.
+We can support fork-join functionality in incremental stages. This document deals with stage 0; where the new instructions are introduced, tested and parallel regions can be validated. Please, see **section 1.5** for an outlook of future stages.
 
 1.2.5 Lowest-level representation of parallelism:
 -------------------------------------------------
