@@ -4,7 +4,7 @@
 .. role:: llvm(code)
    :language: llvm
 
-Request for Change: Parallel Intermediate Representation (PIR) --- Stage 0
+[RFC][PIR] Parallel IR, Stage 0: IR extensions
 ==========================================================================
 
 Preview
