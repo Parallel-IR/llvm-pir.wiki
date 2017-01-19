@@ -309,7 +309,7 @@ The syntax for a ``fork`` instruction looks like:
 
     ``fork label <detached>, label <continue>``
 
-**Note:** depending on the convention of the target parallel framework; the spawning thread either executes the first or second block. For example, in Cilk, the spawning thread would execute the second argument block (the ``<continue>`` block above) while the first block would be submitted to the runtime and possibly be executed by another thread. This is the opposite of what OpenMP would do. In an OpenMP's ``parallel`` region, the master/spawning thread is assigned thread index 0. This is logically equivalent to executing the ``<detached>`` block above which submitting the ``<continue>``. block to the runtime. That being said, I think this detail can be taken care of in the lowering pass of the corresponding framework. In other words, we can fix one convention in the IR and then switch ``fork``'s children block in the lowering pass if necessary.
+**Note:** depending on the convention of the target parallel framework; the spawning/master thread either executes the forked code or the continuation. For example, in Cilk, the spawning thread would execute the continuation  while the forked block would be submitted to the runtime and possibly be executed by another thread. This is the opposite of what OpenMP would do for a ``parallel`` region. This is logically equivalent to exchanging the ``<forked>`` and ``<continue>`` block of a ``fork`` terminator. That being said, we think this can be taken care of in the lowering pass of the corresponding framework. In other words, we can fix one convention in the IR and then choose the order of the successor blocks in the PIR generation appropriately.
 
 3.2 ``halt`` Terminator:
 ------------------------
