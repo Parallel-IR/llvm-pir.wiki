@@ -292,7 +292,7 @@ Here we list the design goals that derive the proposed (whether in this RFC or i
 * **Expressive:** existing parallel languages or language extensions as well as current and future parallel paradigms should be expressible.
 * **Independent:** the parallel IR should not be coupled to a fixed set of parallel languages, language extensions or paradigms.
 
-It should be noted that some of these design goals are contradictory (e.g. expressiveness vs. independence). An important goal of this series RFC's is to initiate a discussion on the different trade-offs involved in various design decisions.
+It should be noted that some of these design goals are contradictory (e.g. expressiveness vs. independence). An important goal of this series of small RFC's is to allow an adaption of the trade-offs as we go.
 
 3 Instruction Specification:
 ============================
