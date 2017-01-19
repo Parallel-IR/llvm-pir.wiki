@@ -320,16 +320,13 @@ The syntax for a ``halt`` instruction looks like:
 
     ``halt label <continue>``
 
-**Note:** an alternative approach to represent ``halt`` is not to provide any target at all:
-
-    ``halt``
 
 3.3 ``join`` Terminator:
 ------------------------
 
-``join`` acts as a barrier that ends a parallel region. A ``join`` must be the start of a new basic block. A ``join`` is either: 1) explicitly represented by a corresponding construct in the parallel framework, 2) or implicitly inserted by the compiler into the IR based on the semantics and implicit synchronization points of the framework. The syntax for ``join`` looks like:
+``join`` acts as a synchronization barrier that ends a parallel region. A ``join`` is either (1) explicitly represented by a corresponding construct in the parallel language (e.g., OpenMP `parallel loop` without the `nowait` attribute), or (2) implicitly inserted by the compiler based on the semantics (e.g., implicit synchronization points) of the language. The syntax for ``join`` looks like:
 
-    ``join``
+    ``join label <past_parallel_region_block>``
 
 4 Examples
 ==========
