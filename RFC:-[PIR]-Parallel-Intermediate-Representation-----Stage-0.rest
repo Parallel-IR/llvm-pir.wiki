@@ -559,7 +559,7 @@ PIR:
 
 The aim of PIR is to provide a native representation of parallelism in LLVM. To do this, constructs should be chosen so that they are representative enough for present and future parallel frameworks while not being too specific to one framework. Being representative of a parallel language/API while trying not to get too specific are 2 contradictory goals that need to be balanced. A **greatest common factor** of the present/future parallel theme is to be sought after.
 
-This document presents the first stage to reach that goal by advocating for a fork-join model. Next stages will deal with integrating increasingly more features of a general and representative parallel model. Each stage will try to provide an elaborate implementation of all the stages: front-end, middle-end, and back-end. To validate the proposed ideas, implementations in more than one parallel framework (e.g. Cilk, OpenMP, and OpenCL) should be provided.
+This document presents the first stage to reach that goal by advocating for a fork-join model. Next stages will finish a horizontal prototype before the integration of parallel optimization, more features to the language and the adaption of more parallel constructions that are present in high-level language like OpenMP, Cilk, OpenCL, etc.
 
 Concepts like memory models (storage classes, data environment) look like a natural next step. This will help writing more complex parallel programs that contain more than just isolated parallel tasks. Identification of parallel loops so that transformations and optimizations can be applied to these loops is also a natural step for the future.
 
