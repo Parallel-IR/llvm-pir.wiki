@@ -279,7 +279,7 @@ tbd.
 1.2 Scope:
 ----------
 
-The proposed extensions affect the middle and back end stages of the LLVM compiler framework. No description of front-end changes will be included here since these are implementation details that won't contribute to the specific subject of the document. Also, it is important to emphasize that this document describes stage 0; where (1) the new IR instructions are described and (2) transformations for the simplest parallel programs are described.
+The proposed extensions in stage 0 affect mostly the middle end passes of the LLVM compiler framework. This includes the LLVM IR representation as well as *some* analysis and transformation passes. In the next stage a parallel region analysis (ref. [1]_) and a sequentialization lowering pass (ref. [4]_) will be introduced. The former builds the parallel region tree (similar to a loop tree) and the latter transforms parallel programs to sequential ones. The necessary front-end extensions to support the first OpenMP and Cilc constructs will be part of the third stage. The same holds for the lowering passes that implement PIR with parallel runtime calls. However, note that most of this has been prototyped in [1]_ and [4]_ already.
 
 2 Design Goals:
 ===============
