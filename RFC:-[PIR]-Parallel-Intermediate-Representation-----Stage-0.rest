@@ -165,7 +165,7 @@ The other option to implement map is to use parallel for loops. Assuming we have
 Implementing reduction:
 -----------------------
 
-A reduction [3]_ combines every element in a collection into a single element using an associative operator. The divide-and-conquer implementation of map introduced above can be easily extended to implement reductions. Two new arguments can be added: 1) the reduction operator and 2) the identity value for that operator (for example, 0 for addition and 1 for multiplication). Here is one way to implement this:
+A reduction [3]_ combines every element in a collection into a single element using an associative and commutative operator. The divide-and-conquer implementation of map introduced above can be easily extended to implement reductions. Two new arguments can be added: 1) the reduction operator and 2) the identity value for that operator (for example, 0 for addition and 1 for multiplication). Here is one way to implement this:
 
 .. code:: c
 
