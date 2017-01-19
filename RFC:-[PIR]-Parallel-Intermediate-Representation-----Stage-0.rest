@@ -223,7 +223,7 @@ This RFC propses the Tapir solution, though later stages might introduce more PI
 ----------------------------------------
 
 As hinted previously, embedding parallelism into the IR (as opposed to early outlining in the front-end) provides new  optimization opportunities. This falls into 2 main categories:
-  * Existing serial optimization passes: since parallel regions are not outlined into helper functions until later in the chain (i.e. before back end code emission), existing optimization passes can be (most of the time) run as-is to optimize across parallel regions.
+  * Existing serial optimization passes: since parallel regions are not outlined into helper functions until later in the chain (i.e. before back end code emission), existing optimization passes can be (most of the time) run without changes to optimize code across parallel regions and across the sequential to parallel boundary.
   * New parallel specific optimizations: the parallel semantics of the extended IR can be exploited to device new optimizations to specific to parallel programs. For example, [1]_ investigates a new optimization pass that attempts to identify parallel loops and to transform them into divide-and-conquer [2]_ loops when it seems beneficial.
 
 Since this is a collaboration effort between PIR [4]_ and Tapir [1]_, we present below some of the optimizations proposed by both:
