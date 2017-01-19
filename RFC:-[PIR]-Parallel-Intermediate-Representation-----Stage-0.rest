@@ -242,7 +242,7 @@ Since this is a collaboration effort between PIR [4]_ and Tapir [1]_, we present
 
   1) **Common-subexpression elimination (CSE):** is a good example of a serial optimization that would work as-is with fork-join. This is a pass that would miss optimization opportunities across the serial-parallel boundaries in current mainstream compilers due to early function outlining of parallel code.
 
-  2) **Loop-invariant code motion (LICM):** [14]_ is an example of an optimization that needs a simple modification to work properly with the instructions presented here. Tapir describes a simple change to LICM pass to work properly with parallel loops by considering their serial elisions (which can be obtained be ignoring one edge in the CFG).
+  2) **Loop-invariant code motion (LICM):** [14]_ is an example of an optimization that needs a simple modification to work properly with the instructions presented here. Tapir describes a simple change to LICM pass to work properly with parallel loops by considering their serial elisions (which can be obtained be ignoring the fork-continuation edge in the parallel CFG).
 
   3) **Tail-recursion elimination (TRE):** [14]_ is another example of an LLVM serial pass that needs a minor modification. Tapir describes TRE pass modification by ignoring the ``join`` instructions.
 
