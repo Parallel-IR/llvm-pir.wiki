@@ -258,7 +258,7 @@ A large number of algorithms and tools for analyzing and debugging fork-join pro
 Performance models:
 -------------------
 
-A performance model for a parallel program can be used to analyze and understand the program's behavior when executed on a multiprocessor setup [12]_. Using such model can be used to come up with efficient time and space schedules of a parallel computation, if possible. Blumofe, et al. [13]_ develop a graph-theoretic model of multithreaded computation and also describe a runtime algorithm to compute such efficient schedules.
+A performance model for a parallel program can be used to analyze and understand the program's behavior when executed on a multiprocessor setup [12]_. Such a model can be used to come up with efficient time and space schedules of a parallel computation, if possible. Blumofe, et al. [13]_ develop a graph-theoretic model of multithreaded computation and also describe a runtime algorithm to compute such efficient schedules.
 
 Scalability profilers:
 ----------------------
@@ -302,19 +302,19 @@ It should be noted that some of these design goals are contradictory (e.g. expre
 
 ``fork`` is a terminator instruction with two successor blocks:
 
-* A **detached** block for which a new task is to be created and submitted to the runtime system.
+* A **forked** block for which a new task is to be created and submitted to the runtime system.
 * A **continue** block that will be executed by the spawning thread.
 
 The syntax for a ``fork`` instruction looks like:
 
-    ``fork label <detached>, label <continue>``
+    ``fork label <forked>, label <continue>``
 
 **Note:** depending on the convention of the target parallel framework; the spawning/master thread either executes the forked code or the continuation. For example, in Cilk, the spawning thread would execute the continuation  while the forked block would be submitted to the runtime and possibly be executed by another thread. This is the opposite of what OpenMP would do for a ``parallel`` region. This is logically equivalent to exchanging the ``<forked>`` and ``<continue>`` block of a ``fork`` terminator. That being said, we think this can be taken care of in the lowering pass of the corresponding framework. In other words, we can fix one convention in the IR and then choose the order of the successor blocks in the PIR generation appropriately.
 
 3.2 ``halt`` Terminator:
 ------------------------
 
-``halt`` is the instruction that terminates a ``fork``ed region. The target of a ``halt`` is the ``<continue>`` block of the ``fork`` that detached into the current region.
+``halt`` is the instruction that terminates a forked region. The target of a ``halt`` is the ``<continue>`` block of the ``fork`` that forked into the current region.
 
 The syntax for a ``halt`` instruction looks like:
 
