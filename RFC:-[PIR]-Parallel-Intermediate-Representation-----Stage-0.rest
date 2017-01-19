@@ -72,7 +72,7 @@ We can support fork-join functionality in incremental stages. This document deal
 1.2.5 Lowest-level representation of parallelism:
 -------------------------------------------------
 
-Starting with fork-join support, we can represent higher level parallel constructs like: parallel loops, map, scan, reduce, etc. In this section, we describe how to implement such high-level support for parallelism starting from fork-join constructs. Most of this section is inspired by chapter 8 of [2]_. Please note that in this section, concepts will be introduced in terms of C++-like pseudocode or in terms of code snippets from existing parallel libraries and extensions (Cilk Plus and OpenMP). For examples of these concepts map to PIR, see section **4 Examples** below.
+Our fork-join can represent higher level parallel constructs like: parallel loops, map, scan, reduce, etc. In this section, we describe how to implement such high-level parallel constructs with our low-level fork-join. Most of this section is inspired by chapter 8 of [2]_. Please note that in this section, concepts will be introduced in terms of C++-like pseudocode or in terms of code snippets from existing parallel libraries and extensions (Cilk Plus and OpenMP). For examples of these concepts map to PIR, see section **4 Examples** below.
 
 Implementing divide-and-conquer algorithms:
 -------------------------------------------
