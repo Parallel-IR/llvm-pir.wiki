@@ -281,14 +281,14 @@ tbd.
 1.2 Scope:
 ----------
 
-The proposed extensions in stage 0 affect mostly the middle end passes of the LLVM compiler framework. This includes the LLVM IR representation as well as *some* analysis and transformation passes. In the next stage a parallel region analysis (ref. [1]_) and a sequentialization lowering pass (ref. [4]_) will be introduced. The former builds the parallel region tree (similar to a loop tree) and the latter transforms parallel programs to sequential ones. The necessary front-end extensions to support the first OpenMP and Cilc constructs will be part of the third stage. The same holds for the lowering passes that implement PIR with parallel runtime calls. However, note that most of this has been prototyped in [1]_ and [4]_ already.
+The proposed extensions in stage 0 affect mostly the middle end passes of the LLVM compiler framework. This includes the LLVM IR representation as well as *some* analysis and transformation passes. In the next stage a parallel region analysis (ref. [1]_) and a sequentialization lowering pass (ref. [4]_) will be introduced. The former builds the parallel region tree (similar to a loop tree) and the latter transforms parallel programs to sequential ones. The necessary front-end extensions to support the first OpenMP and Cilk constructs will be part of the third stage. The same holds for the lowering passes that implement PIR with parallel runtime calls. Many of these features have been prototyped in [1]_ and [4]_ already.
 
 2 Design Goals:
 ===============
 
-Here we list the design goals that derive the proposed (whether in this RFC or in future documents) changes:
+Here we list the design goals that drive the proposed changes (whether in this RFC or in future documents):
 
-* **Minimal:** the additions to the IR and specially to the analysis and transformation passes present (and to be developed) should be minimal.
+* **Minimal:** the additions to the IR and especially to the analysis and transformation passes present (and to be developed) should be minimal.
 * **Robust:** the parallel semantics should be robust under current/common and future optimizations.
 * **Intuitive:** the parallel IR should be as intuitive as the sequential counterpart.
 * **Expressive:** existing parallel languages or language extensions as well as current and future parallel paradigms should be expressible.
