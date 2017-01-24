@@ -226,19 +226,7 @@ Embedding parallelism into the IR (as opposed to early outlining in the front-en
   * Existing serial optimization passes: since parallel regions are not outlined into helper functions until later in the compilation process (i.e., before back-end code emission), existing middle-end optimization passes can be (most of the time) run without changes to optimize code across parallel regions and across parallel control flow.
   * New parallel specific optimizations: the parallel semantics of the extended IR can be exploited to devise new optimizations to specific to parallel programs. For example, [1]_ investigates a new optimization pass that attempts to identify parallel loops and to transform them into divide-and-conquer [2]_ loops when it seems beneficial.
 
-Since this is a collaboration effort between PIR [4]_ and Tapir [1]_, we present below some of the optimizations proposed by both:
-
-* Optimization proposed by PIR [4]_:
-
-  1) **Dominance:**
-
-    1) **Local Dominance:** ensures that a dominated point/value was reached/computed by the current thread, thus is locally available. This can be used for systems with high communication costs between concurrently running parts (e.g., distributed machines) as it will prevent optimizations from introducing additional scalar communication. Local Dominance is equal to the current CFG based dominance.
-
-    2) **Global Dominance:** ensures that a dominated point/value was reached by *any* thread. This can be used for systems with low communication costs between concurrently running parts (e.g., a multicore chip) as it will allow optimizations to introduce additional scalar communication, e.g., in order to increase parallelism throughput.
-
-  2) **???**
-
-* Optimization proposed by Tapir [1]_:
+We present below some of the optimizations proposed by Tapir [1]_:
 
   1) **Common-subexpression elimination (CSE):** is a good example of a serial optimization that would work as-is with fork-join. This is a pass that would miss optimization opportunities across the serial-parallel boundaries in current mainstream compilers due to early function outlining of parallel code.
 
@@ -271,11 +259,6 @@ Race detectors:
 The fork-join model admits powerful tools for finding bugs that are unique to parallel programs.  A **determinacy race** [6]_ occurs when two parallel tasks access the same memory location and at least one of these accesses is a write. A determinacy race is often a bug that in general produces nondeterministic behavior, where different schedules (i.e., executions) of the same program can produce different results. Because of their nondeterministic behavior, determinacy races in a program can be notoriously difficult to detect and fix. In the context of compiling parallel programs, one must ensure that compiler transformations do not introduce unintended determinacy races. 
 
 The fork-join model supports tools that can verify the existence of determinacy races in parallel programs (for examples, see [5]_, [6]_, [7]_, [8]_, [9]_, and [10]_). A recent paper by Utterback et al. [10]_ implements a parallel race detection algorithm (WSP-Order) in an LLVM based tool (C-RACER).  These tools are well suited for debugging and regression-testing compiler transformations on parallel programs.  In particular, these tools offer mathematical guarantees to identify determinacy races if and only if they exist, making the process of finding these bugs deterministic.  Tapir [1]_ uses one such race-detection tool to debug compiler transformations on parallel programs.
-
-Replication of user bugs:
--------------------------
-
-tbd.
 
 
 1.2 Scope:
