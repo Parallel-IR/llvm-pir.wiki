@@ -236,6 +236,7 @@ Since this is a collaboration effort between PIR [4]_ and Tapir [1]_, we present
 
     2) **Global Dominance:** ensures that a dominated point/value was reached by *any* thread. This can be used for systems with low communication costs between concurrently running parts (e.g., a multicore chip) as it will allow optimizations to introduce additional scalar communication, e.g., in order to increase parallelism throughput.
 
+  2) **???**
 
 * Optimization proposed by Tapir [1]_:
 
@@ -262,12 +263,14 @@ A performance model for a parallel program can be used to analyze and understand
 Scalability profilers:
 ----------------------
 
-Sometimes executing a parallel program on more processors/cores does not result in expected scalability. Ideally a parallel program should scale linearly as the number of available processors increases. Profiling parallel code can help in pinpointing bottlenecks in parallel programs. Schardl, et al. [11]_ describe a scalability profiler for Cilk implemented in LLVM. The authors describe the usage Cilkprof to diagnose a scalability bottleneck in an 1800-line parallel breadth-first search code. Such tool helped in rapid discovery of the bottleneck resulting in a speedup factor of 5x.
+Sometimes executing a parallel program on more processors/cores does not result in expected parallel speedup. Ideally a parallel program should scale linearly as the number of available processors increases. Profiling parallel code can help pinpoint bottlenecks in a parallel program. Schardl et al. [11]_ describe Cilkprof, a scalability profiler for Cilk implemented in LLVM. The authors describe the usage Cilkprof to diagnose a scalability bottleneck in an 1800-line parallel breadth-first search code. Such a tool helped in rapid discovery of the bottleneck resulting in a speedup factor of 5x.
 
 Race detectors:
 ---------------
 
-A **determinacy race** [6]_ occurs when more than one parallel task accesses the same memory location and at least one of these accesses is a write. This results in non-deterministic behavior because different schedules of the same program can produce different results. Detecting determinacy races in a program can uncover some difficult to find bugs. A great amount of effort was investigated to develop race detection algorithms for the fork-join model (for example: [5]_, [6]_, [7]_, [8]_, [9]_, and [10]_). A recent paper by Utterback, et al. [10]_ implements a parallel race detection algorithm (WSP-Order) in an LLVM based tool (C-RACER).
+The fork-join model admits powerful tools for finding bugs that are unique to parallel programs.  A **determinacy race** [6]_ occurs when two parallel tasks access the same memory location and at least one of these accesses is a write. A determinacy race is often a bug that in general produces nondeterministic behavior, where different schedules (i.e., executions) of the same program can produce different results. Because of their nondeterministic behavior, determinacy races in a program can be notoriously difficult to detect and fix. In the context of compiling parallel programs, one must ensure that compiler transformations do not introduce unintended determinacy races. 
+
+The fork-join model supports tools that can verify the existence of determinacy races in parallel programs (for examples, see [5]_, [6]_, [7]_, [8]_, [9]_, and [10]_). A recent paper by Utterback et al. [10]_ implements a parallel race detection algorithm (WSP-Order) in an LLVM based tool (C-RACER).  These tools are well suited for debugging and regression-testing compiler transformations on parallel programs.  In particular, these tools offer mathematical guarantees to identify determinacy races if and only if they exist, making the process of finding these bugs deterministic.  Tapir [1]_ uses one such race-detection tool to debug compiler transformations on parallel programs.
 
 Replication of user bugs:
 -------------------------
