@@ -50,7 +50,7 @@ Minimal extension to the existing IR is needed. Only three new terminators are t
 
 1) ``fork``: marks the beginning of parallel (sub)region. Every ``fork`` has two successor blocks which represent two parallel tasks to be executed by the runtime. We call these two tasks the **forked** and **continuation** tasks. Nested forking is supported, meaning that a forked task can itself have nested ``fork`` terminators.
 2) ``halt``: marks the end of a forked task. The "sibling" continuation block (see ``fork`` above) is the operand of the ``halt`` terminator. This represents the idea of asymmetric parallelism as introduced by [1]_. One advantage of asymmetric parallelism is that sequential semantics of the program are clear from its CFG (ref. [1]_). Note that the edge from a forked block to a continuation block (the one introduced by the ``halt``) represents the control flow when the two successors of a ``fork`` execute sequentially, not when they execute in parallel.
-3) ``join``: marks a synchronization point or barrier for a parallel region. Once a ``join`` terminator is reached by a thread, execution stops in that thread until all the tasks spawned by the parallel region in the thread finish their work. A parallel region without a ``join`` represents OpenMPs "nowait" parallelism (example below).
+3) ``join``: marks a synchronization point or barrier for a parallel region. Once a ``join`` terminator is reached by a thread, execution stops in that thread until all the tasks spawned by the parallel region in the thread finish their work. 
 
 The details of these instruction is explained in more detail in section **3 Instruction Specification**. The small number of new instructions and the fact that all of them are terminators makes it easier to implement and integrate in the existing LLVM framework.
 
@@ -309,7 +309,7 @@ The syntax for a ``halt`` instruction looks like:
 3.3 ``join`` Terminator:
 ------------------------
 
-``join`` acts as a synchronization barrier that ends a parallel region. A ``join`` is either (1) explicitly represented by a corresponding construct in the parallel language (e.g., OpenMP `parallel loop` without the `nowait` attribute), or (2) implicitly inserted by the compiler based on the semantics (e.g., implicit synchronization points) of the language. The syntax for ``join`` looks like:
+``join`` acts as a synchronization barrier that ends a parallel region. A ``join`` is either (1) explicitly represented by a corresponding construct in the parallel language (e.g., at the end of an OpenMP `parallel loop`), or (2) implicitly inserted by the compiler based on the semantics (e.g., implicit synchronization points) of the language. The syntax for ``join`` looks like:
 
     ``join label <past_parallel_region_block>``
 
@@ -454,20 +454,24 @@ PIR:
 
 .. code:: llvm
 
+  for.preheader:
+    br label %for.head
+
   for.head:
-    fork label %for.body, label %for.inc
+    %i = phi i32 [0, %for.preheader], [%i.inc, %for.inc]
+    %cmp = icmp slt i32 %i, 10
+    br i1 %cmp, label %for.body, label %for.end
 
   for.body:
-    %1 = load i32, i32* %i, align 4
-    call void @foo(i32 %1)
+    fork label %for.body.task, label %for.inc
+
+  for.body.task:
+    call void @foo(i32 %i)
     halt label %for.inc
 
   for.inc:
-    %2 = load i32, i32* %i, align 4
-    %inc = add nsw i32 %2, 1
-    store i32 %inc, i32* %i, align 4
-    %cmp = icmp slt i32 %inc, 10
-    br i1 %cmp, label %for.head, label %for.end
+    %i.inc = add nsw i32 %i, 1
+    br label %for.head
 
   for.end:
     join label join.lbl
@@ -475,7 +479,7 @@ PIR:
   join.lbl:
     ...
 
-In the above snippet each iteration of the loop body is represented as a spawned task. There only a single :llvm:`fork` instruction with the loop body as its forked block (the basic-block labeled :llvm:`for.body`) and the loop increment block is its continuation (the basic-block labeled :llvm:`for.inc`).
+In the above snippet each iteration of the loop body is represented as a spawned task. There only a single :llvm:`fork` instruction with the loop body as its forked block (the basic-block labeled :llvm:`for.body.task`) and the loop increment block is its continuation (the basic-block labeled :llvm:`for.inc`).
 
 4.4 Nested parallel loops:
 --------------------------
