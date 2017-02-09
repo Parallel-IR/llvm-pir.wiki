@@ -4,8 +4,12 @@
 .. role:: llvm(code)
    :language: llvm
 
+==============================================
 [RFC][PIR] Parallel IR, Stage 0: IR extensions
-==========================================================================
+==============================================
+
+.. contents::
+   :depth: 2
 
 Preview
 =======
@@ -40,11 +44,11 @@ The LLVM compiler framework offers support for dynamic multithreading, such as p
 .. 
 .. A detailed description of these reasons is provided is section 1.2.
 
-1.2 Advantages of fork-join parallelism:
-----------------------------------------
+1.2 Advantages of fork-join parallelism
+---------------------------------------
 
-1.2.1 Minimal IR extension:
----------------------------
+1.2.1 Minimal IR extension
+--------------------------
 
 Minimal extension to the existing IR is needed. Only three new terminators are to be added:
 
@@ -54,28 +58,28 @@ Minimal extension to the existing IR is needed. Only three new terminators are t
 
 The details of these instruction is explained in more detail in section **3 Instruction Specification**. The small number of new instructions and the fact that all of them are terminators makes it easier to implement and integrate in the existing LLVM framework.
 
-1.2.2 Simple semantics:
------------------------
+1.2.2 Simple semantics
+----------------------
 
 Threads in fork-join programs are cleanly nested. This nesting organizes parallel tasks into a clear hierarchical task graph [2]_. As a result, reasoning about parallel programs is easier.
 
-1.2.3 Simple and quick implementation:
---------------------------------------
+1.2.3 Simple and quick implementation
+-------------------------------------
 
 Minimality and simple semantics offer the advantage of implementation simplicity. As a result, support for new parallel frameworks can be easily and quickly implemented. Please, see **section 1.2.8** for a brief description of 2 existing prototypes [1]_ and [4]_.
 
-1.2.4 Incremental integration into LLVM:
-----------------------------------------
+1.2.4 Incremental integration into LLVM
+---------------------------------------
 
 We can support fork-join functionality in incremental stages. This document deals with stage 0; where the new instructions are introduced, tested and parallel regions can be validated. Please, see **section 1.5** for an outlook of future stages.
 
-1.2.5 Low-level representation of parallelism:
-----------------------------------------------
+1.2.5 Low-level representation of parallelism
+---------------------------------------------
 
 Higher-level parallelism constructs - such as parallel loops, map, scan, reduce, etc. - can be modeled as fork-join parallel computations.  In this section, we describe how to implement such high-level parallel constructs using fork-join parallelism. Most of this section is inspired by chapter 8 of [2]_. Please note that in this section concepts will be introduced in terms of C++-like pseudocode or in terms of code snippets from existing parallel libraries and extensions (Cilk Plus and OpenMP). For examples of these concepts map to PIR, see section **4 Examples** below.
 
-Implementing divide-and-conquer algorithms:
--------------------------------------------
+Implementing divide-and-conquer algorithms
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Fork-join is a natural model when it comes to implementing divide-and-conquer algorithms. The typical pattern looks like this:
 
@@ -94,8 +98,8 @@ Fork-join is a natural model when it comes to implementing divide-and-conquer al
 
 Divide-and-conquer is a useful design technique that can be used to implement other constructs as shown below. When the subproblems can be solved independently, they can run in parallel. Some high-level constructs (like map) satisfy this constraint by default. Other algorithms (like scan) don't map directly to the divide-and-conquer technique and should be adapted for such implementation.
 
-Implementing parallel for loops:
---------------------------------
+Implementing parallel for loops
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Parallel loops can be implemented using divide and conquer. The loop is mapped to the :c:`program P` parameter in :c:`DivideAndConquer` procedure above. A range of iterations in the loop represents a subproblem (the finest-granularity is achieved by a single iteration). The entire range of the loop can then be divided recursively into 2 smaller subranges where each subrange is executed individually. This division can be stopped once we reached a suitable subrange size that can be handled by a single thread. As noted above for general divide-and-conquer, iterations of a loop should be independent of each other for parallel execution.
 
@@ -135,8 +139,8 @@ Another example is the current implementation of OpenMP's :c:`#pragma omp parall
 
 Note the call to `__kmpc_fork_call <https://github.com/llvm-mirror/openmp/blob/master/runtime/src/kmp_csupport.cpp#L282>`_ which internal calls `__kmp_fork_call <https://github.com/llvm-mirror/openmp/blob/4277fc10ad7a2742930bf768e30bc68d8bf22f4d/runtime/src/kmp_runtime.cpp#L1382>`_ to do most of the actual work for a fork. The outlined function that represents the actual parallel region code (in our example it is called :llvm:`@.omp_outlined.`) contains calls to functions like `__kmpc_for_static_init_4 <https://github.com/llvm-mirror/openmp/blob/4277fc10ad7a2742930bf768e30bc68d8bf22f4d/runtime/src/kmp_sched.cpp#L779>`_ to distribute the iterations among threads of the team.
 
-Implementing map:
------------------
+Implementing map
+~~~~~~~~~~~~~~~~
 
 In map pattern, a function is replicated for every element of an index set. Applying map to a set is similar to a sequential loop where each iteration is independent. This is a simple direct application of divide-and-conquer. We can either directly use a routine similar to :c:`DivideAndConquer` one introduced above or use the parallel for construct we built in the previous section. A divide-and-conquer function that implements the map pattern can look something like this (if implemented using C++ templates):
 
@@ -162,8 +166,8 @@ The other option to implement map is to use parallel for loops. Assuming we have
    pfor(unsigned i=lower ; i<upper ; i++)
      f(i);
 
-Implementing reduction:
------------------------
+Implementing reduction
+~~~~~~~~~~~~~~~~~~~~~~
 
 A reduction [3]_ combines every element in a collection into a single element using an associative operator. The divide-and-conquer implementation of map introduced above can be easily extended to implement reductions. Two new arguments can be added: 1) the reduction operator and 2) the identity value for that operator (for example, 0 for addition and 1 for multiplication). Here is one way to implement this:
 
@@ -188,8 +192,8 @@ A reduction [3]_ combines every element in a collection into a single element us
 
 Such implementation can work properly as long as the reduction operator is associative even if it is not commutative.
 
-Implementing scan:
-------------------
+Implementing scan
+~~~~~~~~~~~~~~~~~
 
 An inclusive scan [3]_ takes a binary associative operator :c:`binOp(x,y)`, and an ordered set :c:`a[0] .. a[n-1]` and returns the ordered set :c:`a[0], binOp(a[0], a[1]), .., binOp(binOp(.., a[n-2]), a[n-1])`. A simple parallel algorithm to implement scan based on reduce can follow the following steps:
 
@@ -198,18 +202,18 @@ An inclusive scan [3]_ takes a binary associative operator :c:`binOp(x,y)`, and 
 
 This just a brief description of how scan can be implemented using fork-join. Hopefully, this makes the RFC somewhat self-contained for LLVM audience new to parallel computing. For a complete and more detailed description, please refer to [3]_ and [2]_.
 
-1.2.6 Representation of static parallelism:
--------------------------------------------
+1.2.6 Representation of static parallelism
+------------------------------------------
 
 Fork-join is representative enough for static parallelism (parallel loops, …), for some examples of how static parallel loops are represented, see **section 4**.
 
-1.2.7 Representative of existing languages:
--------------------------------------------
+1.2.7 Representative of existing languages
+------------------------------------------
 
 Many existing languages (e.g. OpenMP and Cilk Plus) are designed using the fork-join model.
 
-1.2.8 Existence of prototypes:
-------------------------------
+1.2.8 Existence of prototypes
+-----------------------------
 
 Prototypes already exist which show runtime improvements compared to early outlining and low implementation overhead. We have two initial implementations (Please note that this section only provides an overview of the implementation details for [1]_ and [4]_. More details about the optimization opportunities and tooling support of both approaches can be found in other sections: **1.2.9** and **1.2.10**):
 
@@ -219,8 +223,8 @@ Prototypes already exist which show runtime improvements compared to early outli
 
 This RFC proposes the Tapir solution, though later stages might introduce more PIR like features e.g., a 0-argument ``halt`` terminator or a ``fork`` with more than two successors.
 
-1.2.9 Better optimization opportunities:
-----------------------------------------
+1.2.9 Better optimization opportunities
+---------------------------------------
 
 Embedding parallelism into the IR (as opposed to early outlining in the front-end) provides 2 main categories of new optimization opportunities:
   * Existing serial optimization passes: since parallel regions are not outlined into helper functions until later in the compilation process (i.e., before back-end code emission), existing middle-end optimization passes can be (most of the time) run without changes to optimize code across parallel regions and across parallel control flow.
@@ -238,36 +242,36 @@ We present below some of the optimizations proposed by Tapir [1]_:
 
 Please, see **section 5** for an outlook on proposed future extensions of PIR.
 
-1.2.10 Good tooling support:
-----------------------------
+1.2.10 Good tooling support
+---------------------------
 
 A large number of algorithms and tools for analyzing and debugging fork-join programs exists in the literature. These tools are mature enough (in terms of runtime and memory overhead) to be practically integrated into an industrial strength compiler framework like LLVM. This section provides an overview of such tools.
 
-Performance models:
--------------------
+Performance models
+~~~~~~~~~~~~~~~~~~
 
 A performance model for a parallel program can be used to analyze and understand the program's behavior when executed on a multiprocessor setup [12]_. Such a model can be used to come up with efficient time and space schedules of a parallel computation, if possible. Blumofe, et al. [13]_ develop a graph-theoretic model of multithreaded computation and also describe a runtime algorithm to compute such efficient schedules.
 
-Scalability profilers:
-----------------------
+Scalability profilers
+~~~~~~~~~~~~~~~~~~~~~
 
 Sometimes executing a parallel program on more processors/cores does not result in expected parallel speedup. Ideally a parallel program should scale linearly as the number of available processors increases. Profiling parallel code can help pinpoint bottlenecks in a parallel program. Schardl et al. [11]_ describe Cilkprof, a scalability profiler for Cilk implemented in LLVM. The authors describe the usage Cilkprof to diagnose a scalability bottleneck in an 1800-line parallel breadth-first search code. Such a tool helped in rapid discovery of the bottleneck resulting in a speedup factor of 5x.
 
-Race detectors:
----------------
+Race detectors
+~~~~~~~~~~~~~~
 
 The fork-join model admits powerful tools for finding bugs that are unique to parallel programs.  A **determinacy race** [6]_ occurs when two parallel tasks access the same memory location and at least one of these accesses is a write. A determinacy race is often a bug that in general produces nondeterministic behavior, where different schedules (i.e., executions) of the same program can produce different results. Because of their nondeterministic behavior, determinacy races in a program can be notoriously difficult to detect and fix. In the context of compiling parallel programs, one must ensure that compiler transformations do not introduce unintended determinacy races. 
 
 The fork-join model supports tools that can verify the existence of determinacy races in parallel programs (for examples, see [5]_, [6]_, [7]_, [8]_, [9]_, and [10]_). A recent paper by Utterback et al. [10]_ implements a parallel race detection algorithm (WSP-Order) in an LLVM based tool (C-RACER).  These tools are well suited for debugging and regression-testing compiler transformations on parallel programs.  In particular, these tools offer mathematical guarantees to identify determinacy races if and only if they exist, making the process of finding these bugs deterministic.  Tapir [1]_ uses one such race-detection tool to debug compiler transformations on parallel programs.
 
 
-1.2 Scope:
-----------
+1.2 Scope
+---------
 
 The proposed extensions in stage 0 affect mostly the middle end passes of the LLVM compiler framework. This includes the LLVM IR representation as well as *some* analysis and transformation passes. In the next stage a parallel region analysis (ref. [1]_) and a sequentialization lowering pass (ref. [4]_) will be introduced. The former builds the parallel region tree (similar to a loop tree) and the latter transforms parallel programs to sequential ones. The necessary front-end extensions to support the first OpenMP and Cilk constructs will be part of the third stage. The same holds for the lowering passes that implement PIR with parallel runtime calls. Many of these features have been prototyped in [1]_ and [4]_ already.
 
-2 Design Goals:
-===============
+2 Design Goals
+==============
 
 Here we list the design goals that drive the proposed changes (whether in this RFC or in future documents):
 
@@ -279,11 +283,11 @@ Here we list the design goals that drive the proposed changes (whether in this R
 
 It should be noted that some of these design goals are contradictory (e.g. expressiveness vs. independence). An important goal of this series of small RFC's is to allow an adaption of the trade-offs as we go.
 
-3 Instruction Specification:
-============================
+3 Instruction Specification
+===========================
 
-3.1 ``fork`` Terminator:
-------------------------
+3.1 ``fork`` Terminator
+-----------------------
 
 ``fork`` is a terminator instruction with two successor blocks:
 
@@ -296,8 +300,8 @@ The syntax for a ``fork`` instruction looks like:
 
 **Note:** depending on the convention of the target parallel framework; the spawning/master thread either executes the forked code or the continuation. For example, in Cilk, the spawning thread would execute the continuation  while the forked block would be submitted to the runtime and possibly be executed by another thread. This is the opposite of what OpenMP would do for a ``parallel`` region. This is logically equivalent to exchanging the ``<forked>`` and ``<continue>`` block of a ``fork`` terminator. That being said, we think this can be taken care of in the lowering pass of the corresponding framework. In other words, we can fix one convention in the IR and then choose the order of the successor blocks in the PIR generation appropriately.
 
-3.2 ``halt`` Terminator:
-------------------------
+3.2 ``halt`` Terminator
+-----------------------
 
 ``halt`` is the instruction that terminates a forked region. The target of a ``halt`` is the ``<continue>`` block of the ``fork`` that forked into the current region.
 
@@ -306,8 +310,8 @@ The syntax for a ``halt`` instruction looks like:
     ``halt label <continue>``
 
 
-3.3 ``join`` Terminator:
-------------------------
+3.3 ``join`` Terminator
+-----------------------
 
 ``join`` acts as a synchronization barrier that ends a parallel region. A ``join`` is either (1) explicitly represented by a corresponding construct in the parallel language (e.g., at the end of an OpenMP `parallel loop`), or (2) implicitly inserted by the compiler based on the semantics (e.g., implicit synchronization points) of the language. The syntax for ``join`` looks like:
 
@@ -318,11 +322,11 @@ The syntax for a ``halt`` instruction looks like:
 
 Below are some examples for Cilk and OpenMP simple programs and their corresponding PIR code.
 
-4.1 Simplest case (2 parallel threads):
----------------------------------------
+4.1 Simplest case (2 parallel threads)
+--------------------------------------
 
-Cilk:
------
+Cilk
+~~~~
 
 .. code:: c
 
@@ -330,8 +334,8 @@ Cilk:
   foo();
   _Cilk_sync;
 
-OpenMP:
--------
+OpenMP
+~~~~~~
 
 .. code:: c
 
@@ -349,8 +353,8 @@ This snippet can also be written as:
   foo();
   #pragma omp taskwait
 
-PIR:
-----
+PIR
+~~~
 
 .. code:: llvm
 
@@ -368,11 +372,11 @@ PIR:
    post_parallel_block::
      ...
 
-4.2 More than 2 threads:
-------------------------
+4.2 More than 2 threads
+-----------------------
 
-Cilk:
------
+Cilk
+~~~~
 
 .. code:: c
 
@@ -381,8 +385,8 @@ Cilk:
   foo();
   _Cilk_sync;
 
-OpenMP:
--------
+OpenMP
+~~~~~~
 
 .. code:: c
 
@@ -402,8 +406,8 @@ This snippet can also be written as:
   foo();
   #pragma omp taskwait
 
-PIR:
-----
+PIR
+~~~
 
 .. code:: llvm
 
@@ -427,11 +431,11 @@ PIR:
    join.lbl:
      ...
 
-4.3 A Parallel loop:
---------------------
+4.3 A Parallel loop
+-------------------
 
-Cilk:
------
+Cilk
+~~~~
 
 .. code:: c
 
@@ -439,8 +443,8 @@ Cilk:
      foo(i);
    }
 
-OpenMP:
--------
+OpenMP
+~~~~~~
 
 .. code:: c
 
@@ -449,8 +453,8 @@ OpenMP:
      foo(i);
    }
 
-PIR:
-----
+PIR
+~~~
 
 .. code:: llvm
 
@@ -481,11 +485,11 @@ PIR:
 
 In the above snippet each iteration of the loop body is represented as a spawned task. There only a single :llvm:`fork` instruction with the loop body as its forked block (the basic-block labeled :llvm:`for.body.task`) and the loop increment block is its continuation (the basic-block labeled :llvm:`for.inc`).
 
-4.4 Nested parallel loops:
---------------------------
+4.4 Nested parallel loops
+-------------------------
 
-Cilk:
------
+Cilk
+~~~~
 
 .. code:: c
 
@@ -495,8 +499,8 @@ Cilk:
      }
    }
 
-OpenMP:
--------
+OpenMP
+~~~~~~
 
 .. code:: c
 
@@ -507,8 +511,8 @@ OpenMP:
      }
    }
 
-PIR:
-----
+PIR
+~~~
 
 .. code:: llvm
 
@@ -543,8 +547,8 @@ PIR:
   join.lbl:
     ...
 
-5 Outlook:
-==========
+5 Outlook
+=========
 
 The aim of PIR is to provide a native representation of parallelism in LLVM. To do this, constructs should be chosen so that they are representative enough for present and future parallel frameworks while not being too specific to one framework. Being representative of a parallel language/API while trying not to get too specific are 2 contradictory goals that need to be balanced. A **greatest common factor** of the present/future parallel theme is to be sought after.
 
@@ -552,8 +556,8 @@ This document presents the first stage to reach that goal by advocating for a fo
 
 Concepts like memory models (storage classes, data environment) look like a natural next step. This will help writing more complex parallel programs that contain more than just isolated parallel tasks. Identification of parallel loops so that transformations and optimizations can be applied to these loops is also a natural step for the future.
 
-References:
-===========
+6 References
+============
 
 .. [1] Tao B. Schardl, William S. Moses, and Charles E. Leiserson, "Embedding Fork-Join Parallelism into LLVM IR", 19th Workshop on Compilers for Parallel Computing. **Available at:** https://cpc2016.infor.uva.es/wp-content/uploads/2016/06/CPC2016_paper_12.pdf
 
